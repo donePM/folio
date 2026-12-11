@@ -7,10 +7,12 @@ const DEFAULT_STRINGS = { imageMissing: "Bild nicht lesbar", remoteImage: "Remot
 let options = { base: document.baseURI, strings: DEFAULT_STRINGS };
 const t = (key) => options.strings?.[key] ?? DEFAULT_STRINGS[key];
 
+// Vendor scripts resolve against this file's own URL (folio://app/…), never against document.baseURI.
+const WEB_ROOT = document.currentScript.src;
 const scripts = new Map();
 const loadScript = (src) => scripts.get(src) ?? scripts.set(src, new Promise((resolve, reject) => {
   const s = document.createElement("script");
-  s.src = src;
+  s.src = new URL(src, WEB_ROOT).href;
   s.onload = resolve;
   s.onerror = () => { scripts.delete(src); reject(new Error(`cannot load ${src}`)); };
   document.head.append(s);
@@ -115,7 +117,11 @@ dark.addEventListener("change", () => {
 });
 
 // --- Preparation of the parsed HTML ---
+// Raw HTML may contain elements that navigate, load or run something; they never reach #doc.
+const ACTIVE = "base, meta, link, script, style, iframe, frame, frameset, object, embed, form, noscript, template";
+
 async function prepare(root) {
+  for (const el of root.querySelectorAll(ACTIVE)) el.remove();
   const seen = new Map();
   for (const h of root.querySelectorAll("h1, h2, h3, h4, h5, h6")) if (!h.id) h.id = slug(h.textContent, seen);
 
@@ -174,7 +180,7 @@ doc.addEventListener("error", (e) => { if (e.target instanceof HTMLImageElement)
 
 doc.addEventListener("click", (e) => {
   if (e.target instanceof HTMLInputElement && e.target.type === "checkbox") { e.preventDefault(); return; }
-  const a = e.target.closest?.("a[href]");
+  const a = e.target.closest?.("a[href], area[href]");
   if (!a) return;
   e.preventDefault();
   const href = a.getAttribute("href");

@@ -133,3 +133,13 @@ Gefährlich (darf nichts ausführen und nichts laden):
 <iframe src="https://example.com"></iframe>
 
 <a href="javascript:alert('js')">javascript:-Link</a>
+
+<base href="folio://doc/">
+
+<meta http-equiv="refresh" content="0;url=folio://doc/evil.html">
+
+<link rel="stylesheet" href="evil.css">
+
+<style>body { display: none; }</style>
+
+<form action="https://example.com"><button>Formular</button></form>
