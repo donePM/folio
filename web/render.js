@@ -120,7 +120,7 @@ dark.addEventListener("change", () => {
 // Raw HTML may contain elements that navigate, load or run something; they never reach #doc.
 // SVG animation elements can set href to javascript: at run time, so they go too.
 const ACTIVE = "base, meta, link, script, style, iframe, frame, frameset, object, embed, form, noscript, template, animate, set";
-const URL_ATTRS = new Set(["href", "xlink:href", "src", "action", "formaction", "poster", "background", "cite"]);
+const URL_ATTRS = new Set(["href", "xlink:href", "src", "action", "formaction", "poster", "background", "cite", "ping", "data"]);
 
 // Allowlist: http(s), mailto and scheme-less (relative or #anchor) URLs. Browsers drop control chars and spaces
 // before parsing a scheme ("java\tscript:"), so they are removed before the check.
@@ -128,15 +128,30 @@ function urlScheme(value) {
   return /^([a-z][a-z0-9+.-]*):/i.exec(value.replace(/[\u0000-\u0020\u007f]/g, ""))?.[1].toLowerCase();
 }
 const safeUrl = (value) => ["http", "https", "mailto", undefined].includes(urlScheme(value));
+// Resources (src, poster, svg href, …) may only point into the document folder: no http(s), no "//host".
+function localUrl(value) {
+  // The export has no folio: base; there "\\host" and "/\t/host" mean "//host" (network path).
+  if (/^[\\/]{2}/.test(value.replace(/[\u0000- \u007f]/g, ""))) return false;
+  try {
+    const base = new URL(options.base);
+    const u = new URL(value, base);
+    return u.protocol === base.protocol && u.host === base.host;
+  } catch { return false; }
+}
+// CSS in style attributes can load remote resources (url(), image-set()); escapes could hide them.
+const unsafeStyle = (value) => /url\s*\(|image-set|\\/i.test(value);
 
-// The export (folioExportBody) runs without the CSP, so handlers and script URLs must not survive here.
+// The export (folioExportBody) runs without the CSP, so handlers, script URLs and remote loads must not survive here.
 function sanitize(root) {
   for (const el of root.querySelectorAll(ACTIVE)) el.remove();
   for (const el of root.querySelectorAll("*")) {
     for (const { name, value } of [...el.attributes]) {
       const n = name.toLowerCase();
-      const dataImage = n === "src" && el.localName === "img" && /^data:image\//i.test(value.trim());
-      if (n.startsWith("on") || n === "srcset" || (URL_ATTRS.has(n) && !safeUrl(value) && !dataImage)) el.removeAttribute(name);
+      const link = n === "href" && (el.localName === "a" || el.localName === "area");
+      const imgSrc = n === "src" && el.localName === "img"; // prepare() checks it after resolving
+      const bad = n.startsWith("on") || n === "srcset" || (n === "style" && unsafeStyle(value))
+        || (URL_ATTRS.has(n) && !imgSrc && !(link ? safeUrl(value) : localUrl(value)));
+      if (bad) el.removeAttribute(name);
     }
   }
 }
@@ -148,9 +163,13 @@ async function prepare(root) {
 
   for (const img of root.querySelectorAll("img")) {
     const src = img.getAttribute("src") ?? "";
-    if (/^https?:/i.test(src)) { img.replaceWith(placeholder(`${t("remoteImage")}: ${src}`)); continue; }
     img.dataset.folioSrc = src;
-    try { img.src = new URL(src, options.base).href; } catch { imageMissing(img); }
+    let url;
+    try { url = new URL(src, options.base); } catch { imageMissing(img); continue; }
+    // Check the resolved URL: new URL() drops spaces and tabs (" https://x", "ht\ttps://x").
+    if (url.protocol === "http:" || url.protocol === "https:") img.replaceWith(placeholder(`${t("remoteImage")}: ${url.href}`));
+    else if (url.protocol === "data:" ? /^data:image\//i.test(url.href) : localUrl(url.href)) img.src = url.href;
+    else imageMissing(img);
   }
 
   const codes = [];
