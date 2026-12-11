@@ -41,6 +41,7 @@ final class ViewerController: NSViewController, WKNavigationDelegate {
     private var isReady = false
     private var content: (doc: RenderedDocument, fileURL: URL)?
     private var signpost: OSSignpostIntervalState?
+    private var fontSizeObservation: NSKeyValueObservation?
 
     init() {
         let config = WKWebViewConfiguration()
@@ -53,6 +54,10 @@ final class ViewerController: NSViewController, WKNavigationDelegate {
         web.navigationDelegate = self
         web.setAccessibilityLabel(String(localized: "Document"))
         web.load(URLRequest(url: Self.template))
+        // FR-1.12: a zoom in any window or in the settings changes all windows at once.
+        fontSizeObservation = UserDefaults.standard.observe(\.viewerFontSize) { [weak self] _, _ in
+            Task { @MainActor in self?.call("folioSetFontSize(px)", ["px": ViewerSettings.fontSize()]) }
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("no nib") }
@@ -72,12 +77,32 @@ final class ViewerController: NSViewController, WKNavigationDelegate {
             : doc.html
         let options: [String: Any] = [
             // path(percentEncoded:) of a folder ends in "/", so relative images resolve inside it.
+            "fontSize": ViewerSettings.fontSize(),
             "base": "folio://doc" + fileURL.deletingLastPathComponent().path(percentEncoded: true),
             "strings": ["imageMissing": String(localized: "Image not readable"),
                         "remoteImage": String(localized: "Remote image not loaded")],
         ]
         web.callAsyncJavaScript("return await folioRender(html, options)", arguments: ["html": html, "options": options],
                                 in: nil, in: .page, completionHandler: nil)
+    }
+
+    // FR-1.11: the search runs in render.js and highlights with CSS.highlights.
+    func find(_ query: String, done: @escaping (_ count: Int, _ index: Int) -> Void) {
+        call("return folioFind(q)", ["q": query], done)
+    }
+
+    func findNext(backwards: Bool, done: @escaping (_ count: Int, _ index: Int) -> Void) {
+        call("return folioFindNext(b)", ["b": backwards], done)
+    }
+
+    func clearFind() { call("folioFindClear()") }
+
+    private func call(_ js: String, _ args: [String: Any] = [:], _ done: ((Int, Int) -> Void)? = nil) {
+        guard isReady else { done?(0, -1); return }
+        web.callAsyncJavaScript(js, arguments: args, in: nil, in: .page) { result in
+            let r = (try? result.get()) as? [String: Any]
+            done?(r?["count"] as? Int ?? 0, r?["index"] as? Int ?? -1)
+        }
     }
 
     private func escape(_ s: String) -> String {

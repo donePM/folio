@@ -1,4 +1,5 @@
 import AppKit
+import FolioCore
 
 @main enum Main {
     static func main() {
@@ -12,10 +13,33 @@ import AppKit
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+@MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var themeObservation: NSKeyValueObservation?
+
     func applicationWillFinishLaunching(_ notification: Notification) {
+        Self.applyTheme()
+        themeObservation = UserDefaults.standard.observe(\.theme) { _, _ in
+            Task { @MainActor in AppDelegate.applyTheme() } // KVO may fire off the main thread
+        }
         ViewerPool.prewarm() // before the first document opens, so its window gets a warm view (NFR-1)
     }
+
+    /// FR-1.22: the WebViews follow NSApp.appearance through prefers-color-scheme; Mermaid re-renders on change.
+    private static func applyTheme() {
+        NSApp.appearance = switch ViewerSettings.theme() {
+        case .system: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
+    }
+
+    @objc func showSettings(_ sender: Any?) { SettingsWindow.show() }
+
+    // FR-1.12: written to UserDefaults; every ViewerController observes the key.
+    @objc func viewerZoomIn(_ sender: Any?) { setFontSize(ViewerSettings.zoomIn(ViewerSettings.fontSize())) }
+    @objc func viewerZoomOut(_ sender: Any?) { setFontSize(ViewerSettings.zoomOut(ViewerSettings.fontSize())) }
+    @objc func viewerActualSize(_ sender: Any?) { setFontSize(ViewerSettings.reset()) }
+    private func setFontSize(_ size: Double) { UserDefaults.standard.set(size, forKey: ViewerSettings.fontSizeKey) }
 
     func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { false }
 }
@@ -37,10 +61,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item(String(localized: "Zoom"), #selector(NSWindow.performZoom(_:))),
     ])
     NSApp.windowsMenu = window.submenu
+    // Cmd+= is Cmd+Plus on a US keyboard without Shift.
+    let plusAlias = item(String(localized: "Zoom In"), #selector(AppDelegate.viewerZoomIn(_:)), "=")
+    plusAlias.isHidden = true
+    plusAlias.allowsKeyEquivalentWhenHidden = true
     let main = NSMenu()
     main.items = [
         menu("Folio", [
             item(String(localized: "About Folio"), #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+            .separator(),
+            item(String(localized: "Settings…"), #selector(AppDelegate.showSettings(_:)), ","),
             .separator(),
             item(String(localized: "Quit Folio"), #selector(NSApplication.terminate(_:)), "q"),
         ]),
@@ -51,9 +81,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu(String(localized: "Edit"), [
             item(String(localized: "Copy"), #selector(NSText.copy(_:)), "c"),
             item(String(localized: "Select All"), #selector(NSText.selectAll(_:)), "a"),
+            .separator(),
+            item(String(localized: "Find…"), #selector(DocumentWindowController.showFind(_:)), "f"),
+            item(String(localized: "Find Next"), #selector(DocumentWindowController.findNextMatch(_:)), "g"),
+            item(String(localized: "Find Previous"), #selector(DocumentWindowController.findPreviousMatch(_:)), "g", [.command, .shift]),
         ]),
         menu(String(localized: "View"), [
             item(String(localized: "Show/Hide Sidebar"), #selector(DocumentWindowController.toggleFrontmatter(_:)), "s", [.command, .control]),
+            .separator(),
+            item(String(localized: "Zoom In"), #selector(AppDelegate.viewerZoomIn(_:)), "+"),
+            plusAlias,
+            item(String(localized: "Zoom Out"), #selector(AppDelegate.viewerZoomOut(_:)), "-"),
+            item(String(localized: "Actual Size"), #selector(AppDelegate.viewerActualSize(_:)), "0"),
         ]),
         window,
     ]
