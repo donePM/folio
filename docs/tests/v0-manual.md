@@ -5,7 +5,7 @@ Vorbereitung: `make app`, dann `build/Folio.app` nach `/Applications` kopieren (
 | Nr. | Anforderung | Schritte | Erwartet |
 |-----|-------------|----------|----------|
 | 1 | FR-1.2 Finder | Rechtsklick auf `viewer.md` → „Öffnen mit“ → Folio | Folio steht in der Liste; die Datei öffnet sich in einem neuen Fenster |
-| 2 | FR-1.2 Spotlight | ⌘-Leertaste, „Folio“ eingeben, starten, dann ⌘O und `viewer.md` wählen | Folio wird gefunden; beim Start erscheint kein leeres Fenster; die Datei öffnet sich |
+| 2 | FR-1.2 Spotlight | ⌘-Leertaste, „Folio“ eingeben, starten, dann ⌘O und `viewer.md` wählen | Folio wird gefunden; beim Start erscheint ein leeres Folio-Fenster; ⌘O öffnet die Datei in diesem Fenster |
 | 3 | FR-1.2 Terminal | `open -a build/Folio.app Tests/Fixtures/viewer.md` | Neues Fenster mit gerendertem Text |
 | 4 | FR-1.3 lokal / extern | Je eine .md auf dem internen Volume und auf einem USB-Laufwerk öffnen | Beide werden angezeigt, Bild `./img/a.png` inklusive |
 | 5 | FR-1.3 SMB / NFS | Freigabe einbinden (`⌘K` im Finder), .md mit Bild öffnen | Text und relatives Bild sichtbar |
@@ -51,6 +51,7 @@ Vorbereitung: `make app`, dann `build/Folio.app` nach `/Applications` kopieren (
 | 40 | NFR-3 Quick Look | Instruments → „Points of Interest“, Prozess `FolioQuickLook`, zehnmal Leertaste auf `viewer.md` | Intervall `preview` (Subsystem `com.donepm.folio.quicklook`) ≤ 300 ms bis der Text sichtbar ist; Latin-1-Datei zeigt den UTF-8-Hinweis |
 | 41 | FR-1.25 App-Icon | `make app`, die Ausgabe zeigt `icon: Assets.car (actool)` oder `icon: Folio.icns (fallback, no actool)`; Finder → Listenansicht (16 px) und Symbolansicht, Dock; Systemeinstellungen → Erscheinungsbild → Symbol- und Widget-Stil Hell, Dunkel, Getönt, Klar | Blatt mit Eselsohr, Frontmatter-Balken und „M↓“ mit Amber-Pfeil; „M↓“ bei 16 und 32 px lesbar; mit Assets.car: Glas-Effekt und alle vier Varianten, im getönten Modus ist der Pfeil als eigene Form erkennbar; im icns-Fallback nur ein statisches Icon mit Squircle-Maske |
 | 42 | FR-1.26 Dokument-Icon | `make run`, im Finder einen Ordner mit `.md`-, `.markdown`- und `.mdc`-Datei öffnen, deren Standard-App Folio ist („Informationen“ → „Öffnen mit“ → Folio → „Alle ändern“) | Die Dateien zeigen ein weißes Dokumentblatt mit dem Folio-Icon darauf (vom System aus dem App-Icon erzeugt, `CFBundleTypeIconSystemGenerated`) |
+| 43 | Leeres Fenster | Folio starten, leeres Fenster mit ⌘W schließen, dann aufs Dock-Symbol klicken; danach das leere Fenster minimieren und erneut aufs Dock-Symbol klicken | Nach ⌘W erscheint ein neues leeres Fenster; das minimierte leere Fenster kommt zurück, kein zweites; im leeren Fenster sind „Als HTML exportieren …“, „Als PDF exportieren …“ und „Drucken …“ deaktiviert |
 
 **Phase-0-Prüfung FR-1.26:** Ein eigenes Dokument-Icon ist nicht nötig: seit macOS 11 erzeugt das System das Dokument-Icon aus dem App-Icon, wenn der Dokumenttyp `CFBundleTypeIconSystemGenerated = 1` setzt (in `App/Info.plist`). Bestätigt Nr. 42 das nicht, braucht Folio ein eigenes `CFBundleTypeIconFile`.
 

@@ -56,16 +56,27 @@ import FolioCore
     private static var emptyWindow: DocumentWindowController?
 
     func applicationOpenUntitledFile(_ sender: NSApplication) -> Bool {
-        if Self.emptyWindow?.window?.isVisible != true { Self.emptyWindow = DocumentWindowController() }
-        Self.emptyWindow?.window?.title = "Folio"
-        Self.emptyWindow?.showWindow(nil)
+        if Self.emptyWindow == nil {
+            let controller = DocumentWindowController()
+            controller.window?.title = "Folio"
+            Self.emptyWindow = controller
+            NotificationCenter.default.addObserver(self, selector: #selector(emptyWindowWillClose(_:)),
+                                                   name: NSWindow.willCloseNotification, object: controller.window)
+        }
+        Self.emptyWindow?.showWindow(nil) // also brings a minimized window back
         return true
     }
 
-    /// The empty window, if still open; the next opened document takes it over.
+    /// Cmd+W on the empty window releases it and its WebView.
+    @objc private func emptyWindowWillClose(_ note: Notification) {
+        NotificationCenter.default.removeObserver(self, name: NSWindow.willCloseNotification, object: note.object)
+        if Self.emptyWindow?.window === note.object as? NSWindow { Self.emptyWindow = nil }
+    }
+
+    /// The empty window, if still open (also minimized); the next opened document takes it over.
     static func takeEmptyWindow() -> DocumentWindowController? {
         defer { emptyWindow = nil }
-        return emptyWindow?.window?.isVisible == true ? emptyWindow : nil
+        return emptyWindow
     }
 }
 

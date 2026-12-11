@@ -189,7 +189,12 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        guard item.action == #selector(toggleFrontmatter(_:)) else { return true }
+        switch item.action {
+        case #selector(exportHTML(_:)), #selector(exportPDF(_:)), #selector(printDocument(_:)):
+            return document is MarkdownDocument // the empty launch window has nothing to export
+        case #selector(toggleFrontmatter(_:)): break
+        default: return true
+        }
         item.state = hasFrontmatter && sidebarVisible ? .on : .off
         return hasFrontmatter
     }
