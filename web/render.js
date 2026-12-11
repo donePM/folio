@@ -80,7 +80,7 @@ async function renderMermaid(block) {
     await loadScript("vendor/mermaid/mermaid.min.js");
     mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: theme() });
     const id = `folio-mermaid-${++mermaidIds}`;
-    try { mermaidCache.set(key, { svg: (await mermaid.render(id, source)).svg }); }
+    try { mermaidCache.set(key, { svg: cleanSvg((await mermaid.render(id, source)).svg) }); }
     catch (e) { mermaidCache.set(key, { error: e?.message ?? String(e) }); }
     finally { document.getElementById(`d${id}`)?.remove(); }
   }
@@ -119,7 +119,7 @@ dark.addEventListener("change", () => {
 // --- Preparation of the parsed HTML ---
 // Raw HTML may contain elements that navigate, load or run something; they never reach #doc.
 // SVG animation elements can set href to javascript: at run time, so they go too.
-const ACTIVE = "base, meta, link, script, style, iframe, frame, frameset, object, embed, form, noscript, template, animate, set";
+const ACTIVE = "base, meta, link, script, iframe, frame, frameset, object, embed, form, noscript, template, animate, set";
 const URL_ATTRS = new Set(["href", "xlink:href", "src", "action", "formaction", "poster", "background", "cite", "ping", "data"]);
 
 // Allowlist: http(s), mailto and scheme-less (relative or #anchor) URLs. Browsers drop control chars and spaces
@@ -138,22 +138,43 @@ function localUrl(value) {
     return u.protocol === base.protocol && u.host === base.host;
   } catch { return false; }
 }
-// CSS in style attributes can load remote resources (url(), image-set()); escapes could hide them.
-const unsafeStyle = (value) => /url\s*\(|image-set|\\/i.test(value);
+// CSS (style attributes, SVG presentation attributes, <style>) can load remote resources; escapes could hide them.
+// Local references like url(#arrowhead) stay, every other url() becomes none. Returns null for CSS that must go.
+function cleanCss(value) {
+  if (/\\|@import|image-set|image\s*\(|src\s*\(/i.test(value)) return null;
+  return value.replace(/url\s*\(\s*(?![\s'"]*#)[^)]*\)/gi, "none");
+}
+const SVG_NS = "http://www.w3.org/2000/svg";
 
 // The export (folioExportBody) runs without the CSP, so handlers, script URLs and remote loads must not survive here.
-function sanitize(root) {
+// mermaid: Mermaid needs its own <style> (raw HTML gets none), and its images are not checked by prepare().
+function sanitize(root, fromMermaid = false) {
   for (const el of root.querySelectorAll(ACTIVE)) el.remove();
+  for (const el of root.querySelectorAll("style")) {
+    const css = fromMermaid ? cleanCss(el.textContent) : null;
+    if (css === null) el.remove(); else el.textContent = css;
+  }
   for (const el of root.querySelectorAll("*")) {
     for (const { name, value } of [...el.attributes]) {
       const n = name.toLowerCase();
       const link = n === "href" && (el.localName === "a" || el.localName === "area");
-      const imgSrc = n === "src" && el.localName === "img"; // prepare() checks it after resolving
-      const bad = n.startsWith("on") || n === "srcset" || (n === "style" && unsafeStyle(value))
+      const imgSrc = !fromMermaid && n === "src" && el.localName === "img"; // prepare() checks it after resolving
+      const bad = n.startsWith("on") || n === "srcset"
         || (URL_ATTRS.has(n) && !imgSrc && !(link ? safeUrl(value) : localUrl(value)));
-      if (bad) el.removeAttribute(name);
+      // Any SVG attribute may be a presentation attribute (fill, filter, cursor, marker-end, …) parsed as CSS.
+      const css = n === "style" || el.namespaceURI === SVG_NS ? cleanCss(value) : value;
+      if (bad || css === null) el.removeAttribute(name);
+      else if (css !== value) el.setAttribute(name, css);
     }
   }
+}
+
+// Mermaid output goes through the same filter: %%{init}%% directives (themeCSS, fontFamily) can inject CSS.
+function cleanSvg(svg) {
+  const template = document.createElement("template");
+  template.innerHTML = svg;
+  sanitize(template.content, true);
+  return template.innerHTML;
 }
 
 async function prepare(root) {
