@@ -37,11 +37,11 @@ enum HTMLSanitizer {
         while i < s.count {
             guard s[i] == UInt8(ascii: "<") else { out.append(s[i]); i += 1; continue }
             if let end = declarationEnd(s, i) { out += s[i..<end]; i = end; continue }
-            var eof = false
-            guard let tag = parseTag(s, i, eof: &eof) else {
-                // A tag cut off by the end of the input swallows the rest in a browser too; escaping it
-                // all at once keeps the pass linear (no rescan from every later `<`).
-                let rest = eof ? s[i...] : s[i...i]
+            var stop = i + 1
+            guard let tag = parseTag(s, i, stop: &stop) else {
+                // Escaping everything the failed parse scanned keeps the pass linear (no rescan from every
+                // later `<`); as text it stays safe.
+                let rest = s[i..<max(stop, i + 1)]
                 for b in rest { if b == UInt8(ascii: "<") { out += Array("&lt;".utf8) } else { out.append(b) } }
                 i += rest.count
                 continue
@@ -82,15 +82,15 @@ enum HTMLSanitizer {
     }
 
     /// Parses a start or end tag at `start` like the HTML tokenizer does; nil when it is not a well-formed tag.
-    /// `eof` is set when the tag runs into the end of the input (unclosed quote or no `>`).
-    static func parseTag(_ s: [UInt8], _ start: Int, eof: inout Bool) -> Tag? {
+    /// On failure `stop` is where the scan ended (the end of the input for an unclosed quote or no `>`).
+    static func parseTag(_ s: [UInt8], _ start: Int, stop: inout Int) -> Tag? {
         var i = start + 1
         let isEnd = i < s.count && s[i] == UInt8(ascii: "/")
         if isEnd { i += 1 }
         guard i < s.count, isAlpha(s[i]) else { return nil }
         let nameStart = i
         while i < s.count, !isSpace(s[i]), s[i] != UInt8(ascii: "/"), s[i] != UInt8(ascii: ">") {
-            if s[i] == UInt8(ascii: "<") { return nil }
+            if s[i] == UInt8(ascii: "<") { stop = i; return nil }
             i += 1
         }
         let rawName = s[nameStart..<i]
@@ -101,15 +101,15 @@ enum HTMLSanitizer {
                 selfClosing = s[i] == UInt8(ascii: "/")
                 i += 1
             }
-            guard i < s.count else { eof = true; return nil }
+            guard i < s.count else { stop = s.count; return nil }
             if s[i] == UInt8(ascii: ">") { break }
             selfClosing = false
             let a = i
             while i < s.count, !isSpace(s[i]), !"/>=".utf8.contains(s[i]) {
-                if "\"'<".utf8.contains(s[i]) { return nil }
+                if "\"'<".utf8.contains(s[i]) { stop = i; return nil }
                 i += 1
             }
-            guard i > a else { return nil }
+            guard i > a else { stop = i; return nil }
             let name = lower(s[a..<i])
             var j = i
             while j < s.count, isSpace(s[j]) { j += 1 }
@@ -117,9 +117,9 @@ enum HTMLSanitizer {
             if j < s.count, s[j] == UInt8(ascii: "=") {
                 j += 1
                 while j < s.count, isSpace(s[j]) { j += 1 }
-                guard j < s.count else { eof = true; return nil }
+                guard j < s.count else { stop = s.count; return nil }
                 if s[j] == UInt8(ascii: "\"") || s[j] == UInt8(ascii: "'") {
-                    guard let close = s[(j + 1)...].firstIndex(of: s[j]) else { eof = true; return nil }
+                    guard let close = s[(j + 1)...].firstIndex(of: s[j]) else { stop = s.count; return nil }
                     value = s[(j + 1)..<close]
                     i = close + 1
                 } else {
@@ -143,9 +143,11 @@ enum HTMLSanitizer {
             let after = k + needle.count
             if lower(s[k..<after]) == "</\(name)",
                after == s.count || isSpace(s[after]) || s[after] == UInt8(ascii: "/") || s[after] == UInt8(ascii: ">") {
-                var eof = false
-                if let tag = parseTag(s, k, eof: &eof) { return tag.end }
-                if eof { return s.count }
+                var stop = k + 1
+                if let tag = parseTag(s, k, stop: &stop) { return tag.end }
+                // Skipping what the failed parse scanned only drops more of the removed element; keeps it linear.
+                k = max(stop, k + 1)
+                continue
             }
             k += 1
         }

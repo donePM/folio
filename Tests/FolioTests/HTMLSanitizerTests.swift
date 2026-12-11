@@ -89,4 +89,13 @@ import Testing
         let script = HTMLSanitizer.clean("<script>" + String(repeating: "</script x='", count: 200_000))
         #expect(script.isEmpty)
     }
+
+    @Test(.timeLimit(.minutes(1))) func failedTagsStayLinear() {
+        let start = ContinuousClock.now
+        let out = HTMLSanitizer.clean(String(repeating: "<div b=<a b=", count: 100_000) + "\" x>")
+        #expect(ContinuousClock.now - start < .seconds(5))
+        #expect(!out.contains("<"))
+        let script = HTMLSanitizer.clean("<script>" + String(repeating: "</script b=</script b=", count: 100_000) + "\" x>")
+        #expect(script.isEmpty)
+    }
 }
