@@ -74,14 +74,17 @@ final class WKFolioSchemeHandler: NSObject, WKURLSchemeHandler {
 /// Receives "ready" once the template has loaded and the render id after the first painted frame.
 @MainActor final class Messages: NSObject, WKScriptMessageHandler {
     var isReady = false
-    var onReady: () -> Void = {}
+    private var waiting: [CheckedContinuation<Void, Never>] = []
     var onFrame: () -> Void = {}
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        if message.body as? String == "ready" { isReady = true; onReady() } else { onFrame() }
+        guard message.body as? String == "ready" else { return onFrame() }
+        isReady = true
+        waiting.forEach { $0.resume() }
+        waiting = []
     }
     func ready() async {
         if isReady { return }
-        await withCheckedContinuation { c in onReady = { c.resume() } }
+        await withCheckedContinuation { waiting.append($0) }
     }
 }
 
@@ -179,6 +182,8 @@ struct Viewer: View {
 @MainActor func selftest() async {
     let start = Date()
     let slot = Slot()
+    // Without "ready" (CSP, missing file, scheme error) the test must fail instead of hanging.
+    Task { try? await Task.sleep(for: .seconds(10)); print("S2 [\(engine)] timeout: template sent no \"ready\""); exit(1) }
     await slot.messages.ready()
     print("S2 [\(engine)] prewarm: template loaded via folio:// in \(ms(since: start)) ms")
     do {
@@ -195,7 +200,7 @@ struct Viewer: View {
 @main
 struct WebViewSpike: App {
     init() {
-        assert(WebRoot.file(for: URL(string: "folio://app/../../etc/passwd")!) == nil, "folio:// must stay in the web root")
+        precondition(WebRoot.file(for: URL(string: "folio://app/../../etc/passwd")!) == nil, "folio:// must stay in the web root")
         if CommandLine.arguments.contains("--selftest") {
             Task { await selftest() }
         } else {
