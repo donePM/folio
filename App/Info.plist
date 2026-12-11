@@ -22,7 +22,6 @@
             <key>LSHandlerRank</key><string>Default</string>
             <key>LSItemContentTypes</key>
             <array><string>net.daringfireball.markdown</string><string>com.donepm.folio.mdc</string></array>
-            <key>NSDocumentClass</key><string>MarkdownDocument</string>
         </dict>
     </array>
     <key>UTImportedTypeDeclarations</key>
