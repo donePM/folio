@@ -4,6 +4,10 @@ const post = (msg) => window.webkit?.messageHandlers?.folio?.postMessage(msg);
 // shortcut: fences found by regex in the escaped text, no Markdown parser; drop when FolioCore emits <pre><code class="language-…">.
 const FENCE = /^```(\w+)[^\n]*\n([\s\S]*?)^```[ \t]*$/gm;
 const fencesToCode = (html) => html.replace(FENCE, (_, lang, body) => `<pre><code class="language-${lang}">${body}</code></pre>`);
+// shortcut: images by regex, also inside code blocks; same upgrade as above. & < > are escaped already, " is escaped here.
+const IMAGE = /!\[([^\]\n]*)\]\(([^)\s]+)\)/g;
+const quote = (s) => s.replaceAll('"', "&quot;");
+const imagesToTags = (html) => html.replace(IMAGE, (_, alt, src) => `<img alt="${quote(alt)}" data-src="${quote(src)}">`);
 
 let mermaidLoad;
 function loadMermaid() {
@@ -23,10 +27,22 @@ function showError(block, error, source) {
 
 let renders = 0;
 // Called from Swift with HTML-escaped document text. Text first, diagrams afterwards.
-async function folioRender(html) {
+// base: URL that relative image paths resolve against (Quick Look: folio://doc/); default: the template.
+async function folioRender(html, base = document.baseURI) {
   const id = ++renders;
   const doc = document.getElementById("doc");
-  doc.innerHTML = fencesToCode(html);
+  doc.innerHTML = imagesToTags(fencesToCode(html));
+
+  // Plan B of S4: a placeholder with the file name when the image cannot be read.
+  for (const img of doc.querySelectorAll("img[data-src]")) {
+    img.onerror = () => {
+      const missing = document.createElement("span");
+      missing.className = "folio-error folio-image-missing";
+      missing.textContent = `[Bild nicht lesbar: ${img.dataset.src}]`;
+      img.replaceWith(missing);
+    };
+    try { img.src = new URL(img.dataset.src, base); } catch { img.onerror(); }
+  }
 
   for (const code of doc.querySelectorAll("code.language-math, code.language-latex")) {
     const block = document.createElement("div");

@@ -8,3 +8,4 @@ build/
 *.app
 .test.log
 spikes/vendor/
+spikes/fixtures/img/
