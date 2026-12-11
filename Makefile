@@ -11,7 +11,7 @@ vendor:
 run: app
 	open build/Folio.app
 
-test:
+test: vendor # the render template test loads web/vendor/
 	scripts/test.sh $(SWIFT_FLAGS)
 
 clean:

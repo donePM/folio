@@ -1,0 +1,73 @@
+import Foundation
+import Testing
+import WebKit
+
+/// Serves web/ of the repo as folio://app/ (scripts are only allowed from there by the CSP).
+private final class WebDir: NSObject, WKURLSchemeHandler {
+    static let root = URL(filePath: #filePath).appending(path: "../../../web").standardizedFileURL
+
+    func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
+        let url = task.request.url!
+        let file = Self.root.appending(path: url.path).standardizedFileURL
+        guard url.host == "app", file.path.hasPrefix(Self.root.path + "/"), let data = try? Data(contentsOf: file) else {
+            return task.didFailWithError(URLError(.fileDoesNotExist))
+        }
+        let mime = ["html": "text/html", "js": "text/javascript", "css": "text/css"][file.pathExtension] ?? "application/octet-stream"
+        task.didReceive(URLResponse(url: url, mimeType: mime, expectedContentLength: data.count, textEncodingName: "utf-8"))
+        task.didReceive(data)
+        task.didFinish()
+    }
+
+    func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
+}
+
+/// Raw HTML that must neither run nor load anything, in the view and in the export (which has no CSP).
+private let hostile = """
+    <h1>Titel</h1><h2>Titel</h2>
+    <script>alert(1)</script><img src="x" onerror="alert(1)"><iframe src="https://example.com"></iframe>
+    <a href="javascript:alert(1)">a</a><a href="java\tscript:alert(1)">b</a><a href="https://example.com">ok</a>
+    <base href="folio://doc/"><meta http-equiv="refresh" content="0"><link rel="stylesheet" href="e.css">
+    <style>body{display:none}</style><form action="https://example.com"><button>f</button></form>
+    <img src="https://example.com/r.png" alt="Remote"><img src="//example.com/r.png">
+    <svg><a href="javascript:alert(1)"><text>s</text></a><set attributeName="href" to="javascript:alert(1)"/>
+    <title>&lt;img src=x onerror=alert(1)&gt;</title><rect style="fill:url(https://example.com/x)"/></svg>
+    <math><mtext><table><mglyph><style><img src=x onerror=alert(1)></style></mglyph></table></mtext></math>
+    <p style="background:url(https://example.com/x)">p</p>
+    """
+
+/// Returns the offending things in #doc or in the export body, as text; empty means clean.
+private let check = """
+    await folioRender(html, { base: "folio://doc/" });
+    await folioPrepareExport();
+    const bad = (root) => [
+      ...[...root.querySelectorAll("script, iframe, base, meta, link, style, form, set, animate")].map((e) => e.localName),
+      ...[...root.querySelectorAll("*")].flatMap((e) => [...e.attributes]
+        .filter((a) => a.name.startsWith("on") || /^\\s*javascript:/i.test(a.value.replace(/\\s/g, "")) || /https?:|\\/\\//i.test(a.name === "href" ? "" : a.value))
+        .map((a) => `${e.localName}@${a.name}=${a.value}`)),
+    ];
+    const t = document.createElement("template");
+    t.innerHTML = folioExportBody();
+    return JSON.stringify({
+      view: bad(doc), export: bad(t.content),
+      ids: [...doc.querySelectorAll("h1, h2")].map((h) => h.id),
+      placeholders: doc.querySelectorAll(".folio-placeholder").length,
+    });
+    """
+
+// WebKit cannot start its content process inside the factory's command sandbox; CI and local runs have none.
+@MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["SANDBOX_RUNTIME"] == nil), .timeLimit(.minutes(1)))
+func renderTemplateDropsActiveContent() async throws {
+    let config = WKWebViewConfiguration()
+    config.setURLSchemeHandler(WebDir(), forURLScheme: "folio")
+    let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 800, height: 600), configuration: config)
+    web.load(URLRequest(url: URL(string: "folio://app/index.html")!))
+    for _ in 0..<200 where try await web.callAsyncJavaScript("return typeof folioRender", contentWorld: .page) as? String != "function" {
+        try await Task.sleep(for: .milliseconds(50))
+    }
+    let json = try #require(try await web.callAsyncJavaScript(check, arguments: ["html": hostile], contentWorld: .page) as? String)
+    let result = try JSONSerialization.jsonObject(with: Data(json.utf8)) as! [String: Any]
+    #expect(result["view"] as? [String] == [])
+    #expect(result["export"] as? [String] == [])
+    #expect(result["ids"] as? [String] == ["titel", "titel-1"])
+    #expect(result["placeholders"] as? Int == 3) // remote, network path, missing x
+}

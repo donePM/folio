@@ -7,7 +7,7 @@ owner:
   team: donePM
 ---
 
-<!-- Fixture for the manual check now and for the automated WKWebView test of the viewer (slice 4): after rendering, #doc must hold no script, iframe, base, meta, link, style or form, no on* attribute and no javascript: href. -->
+<!-- Fixture for the manual check (RenderTemplateTests checks the raw HTML part automatically; slice 4 renders this file through FolioCore): after rendering, #doc must hold no script, iframe, base, meta, link, style or form, no on* attribute and no javascript: href. -->
 
 # Folio – Architektur
 

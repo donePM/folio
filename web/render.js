@@ -61,11 +61,32 @@ function mathBlock(source) {
 }
 
 // --- Mermaid ---
-const mermaidCache = new Map(); // theme + "\n" + source -> {svg} or {error}
-const mermaidRuns = new Set();
+// theme + "\n" + source -> {promise, result}; the promise is cached too, so a second request reuses a running render.
+const mermaidCache = new Map();
+let mermaidQueue = Promise.resolve(); // one render at a time: initialize() sets the theme globally
 let mermaidIds = 0;
-const theme = () => (dark.matches ? "dark" : "default");
-const mermaidKey = (source) => `${theme()}\n${source}`;
+let exporting = false; // paper is light (folio.css @media print), so the export renders with the light theme
+const theme = () => (exporting || !dark.matches ? "default" : "dark");
+
+function mermaidEntry(source, th) {
+  const key = `${th}\n${source}`;
+  let entry = mermaidCache.get(key);
+  if (!entry) {
+    entry = {};
+    entry.promise = mermaidQueue = mermaidQueue.then(async () => {
+      const id = `folio-mermaid-${++mermaidIds}`;
+      try {
+        await loadScript("vendor/mermaid/mermaid.min.js");
+        mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: th });
+        return { svg: cleanSvg((await mermaid.render(id, source)).svg) };
+      }
+      catch (e) { return { error: e?.message ?? String(e) }; }
+      finally { document.getElementById(`d${id}`)?.remove(); }
+    }).then((result) => (entry.result = result));
+    mermaidCache.set(key, entry);
+  }
+  return entry;
+}
 
 function fillMermaid(block, result) {
   block.removeAttribute("aria-busy");
@@ -76,36 +97,20 @@ function fillMermaid(block, result) {
 
 async function renderMermaid(block) {
   observer.unobserve(block);
-  const source = block.dataset.source;
-  const key = mermaidKey(source);
-  if (!mermaidCache.has(key)) {
-    const id = `folio-mermaid-${++mermaidIds}`;
-    try {
-      await loadScript("vendor/mermaid/mermaid.min.js");
-      mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: theme() });
-      mermaidCache.set(key, { svg: cleanSvg((await mermaid.render(id, source)).svg) });
-    }
-    catch (e) { mermaidCache.set(key, { error: e?.message ?? String(e) }); }
-    finally { document.getElementById(`d${id}`)?.remove(); }
-  }
-  // Theme may have changed meanwhile; the theme listener renders again.
-  if (key === mermaidKey(source)) fillMermaid(block, mermaidCache.get(key));
-}
-
-function queueMermaid(block) {
-  const run = renderMermaid(block).finally(() => mermaidRuns.delete(run));
-  mermaidRuns.add(run);
-  return run;
+  const th = theme();
+  const result = await mermaidEntry(block.dataset.source, th).promise;
+  // Theme may have changed meanwhile; refreshMermaid() has then replaced the block already.
+  if (th === theme()) fillMermaid(block, result);
 }
 
 const observer = new IntersectionObserver((entries) => {
-  for (const e of entries) if (e.isIntersecting) queueMermaid(e.target);
+  for (const e of entries) if (e.isIntersecting) renderMermaid(e.target);
 }, { rootMargin: "200px" });
 
 function mermaidBlock(source) {
   const block = document.createElement("div");
   block.dataset.source = source;
-  const cached = mermaidCache.get(mermaidKey(source));
+  const cached = mermaidCache.get(`${theme()}\n${source}`)?.result;
   if (cached) fillMermaid(block, cached);
   else { block.className = "mermaid folio-loading"; block.setAttribute("aria-busy", "true"); }
   return block;
@@ -115,10 +120,12 @@ function observePending() {
   for (const block of doc.querySelectorAll(".mermaid.folio-loading")) observer.observe(block);
 }
 
-dark.addEventListener("change", () => {
+// Swaps every diagram for the one of the current theme (from the cache when it is there).
+function refreshMermaid() {
   for (const block of doc.querySelectorAll(".mermaid[data-source]")) block.replaceWith(mermaidBlock(block.dataset.source));
   observePending();
-});
+}
+dark.addEventListener("change", refreshMermaid);
 
 // --- Preparation of the parsed HTML ---
 // Raw HTML may contain elements that navigate, load or run something; they never reach #doc.
@@ -181,6 +188,11 @@ function sanitize(root, fromMermaid = false) {
 function cleanSvg(svg) {
   const template = document.createElement("template");
   template.innerHTML = svg;
+  // sanitize() drops svg title (raw text, mXSS); its text (accTitle) stays as the accessible name, an attribute.
+  for (const title of template.content.querySelectorAll("svg > title")) {
+    title.parentNode.setAttribute("aria-label", title.textContent.trim());
+    title.parentNode.removeAttribute("aria-labelledby");
+  }
   sanitize(template.content, true);
   return template.content;
 }
@@ -218,6 +230,14 @@ async function prepare(root) {
   }
 }
 
+// WebKit does not make scroll areas focusable: wide code and formulas get a tab stop so the keyboard can scroll them.
+function focusScrollable() {
+  for (const el of doc.querySelectorAll("pre, .math")) {
+    if (el.scrollWidth > el.clientWidth) el.tabIndex = 0; else el.removeAttribute("tabindex");
+  }
+}
+addEventListener("resize", focusScrollable);
+
 const twoFrames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
 let renders = 0;
@@ -243,6 +263,7 @@ async function folioRender(html, { base, strings, fontSize, lang } = {}) {
   });
   observePending();
   await twoFrames();
+  focusScrollable();
   post({ firstFrame: id });
 }
 
@@ -328,16 +349,24 @@ function folioFindClear() {
 
 function folioSetFontSize(px) {
   document.documentElement.style.setProperty("--folio-font-size", `${px}px`);
+  requestAnimationFrame(focusScrollable);
 }
 
-// Export: render every diagram, wait for running renders and for the images.
+// Export: render every diagram in the light theme, wait for the renders and for the images.
+// Swift calls folioEndExport() afterwards to show the diagrams of the screen theme again.
 async function folioPrepareExport() {
-  for (const block of doc.querySelectorAll(".mermaid.folio-loading")) queueMermaid(block);
-  while (mermaidRuns.size) await Promise.all(mermaidRuns);
+  exporting = true;
+  refreshMermaid();
+  await Promise.all([...doc.querySelectorAll(".mermaid[data-source]")].map(renderMermaid));
   await Promise.all([...doc.images].filter((img) => !img.complete).map((img) => new Promise((resolve) => {
     img.addEventListener("load", resolve, { once: true });
     img.addEventListener("error", resolve, { once: true });
   })));
+}
+
+function folioEndExport() {
+  exporting = false;
+  refreshMermaid();
 }
 
 // The export parses this string again without the CSP: parse and sanitize it here first, until a further
