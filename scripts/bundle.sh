@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 export SDKROOT="${SDKROOT:-/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk}"
 app=build/Folio.app
 
-[ -f web/vendor/katex/katex.min.js ] || scripts/vendor.sh
+scripts/vendor.sh # no-op when web/vendor/ matches the pinned versions
 swift build -c release --arch arm64 "$@"
 bin=$(swift build -c release --arch arm64 --show-bin-path "$@")/Folio
 

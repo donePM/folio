@@ -7,6 +7,8 @@ owner:
   team: donePM
 ---
 
+<!-- Fixture for the manual check now and for the automated WKWebView test of the viewer (slice 4): after rendering, #doc must hold no script, iframe, base, meta, link, style or form, no on* attribute and no javascript: href. -->
+
 # Folio – Architektur
 
 App, Quick Look und Export rendern über denselben Pfad: `FolioCore` erzeugt HTML, die Render-Vorlage zeigt es an. Text mit **fett**, *kursiv*, ~~durchgestrichen~~ und einer Fußnote[^1]. Autolink: https://example.com.

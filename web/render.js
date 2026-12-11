@@ -41,7 +41,9 @@ function slug(text, seen) {
 }
 
 const fileName = (src) => { try { return decodeURIComponent(src.split(/[?#]/)[0].split("/").pop()) || src; } catch { return src; } };
-const imageMissing = (img) => img.replaceWith(placeholder(`${t("imageMissing")}: ${fileName(img.dataset.folioSrc ?? img.getAttribute("src") ?? "")}`));
+// The alt text says what the image showed; it stays in the placeholder next to the file name or URL.
+const withAlt = (img, text) => (img.alt ? `${img.alt} (${text})` : text);
+const imageMissing = (img) => img.replaceWith(placeholder(`${t("imageMissing")}: ${withAlt(img, fileName(img.dataset.folioSrc ?? img.getAttribute("src") ?? ""))}`));
 
 // --- KaTeX ---
 const mathCache = new Map();
@@ -77,10 +79,12 @@ async function renderMermaid(block) {
   const source = block.dataset.source;
   const key = mermaidKey(source);
   if (!mermaidCache.has(key)) {
-    await loadScript("vendor/mermaid/mermaid.min.js");
-    mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: theme() });
     const id = `folio-mermaid-${++mermaidIds}`;
-    try { mermaidCache.set(key, { svg: cleanSvg((await mermaid.render(id, source)).svg) }); }
+    try {
+      await loadScript("vendor/mermaid/mermaid.min.js");
+      mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: theme() });
+      mermaidCache.set(key, { svg: cleanSvg((await mermaid.render(id, source)).svg) });
+    }
     catch (e) { mermaidCache.set(key, { error: e?.message ?? String(e) }); }
     finally { document.getElementById(`d${id}`)?.remove(); }
   }
@@ -188,7 +192,7 @@ async function prepare(root) {
     let url;
     try { url = new URL(src, options.base); } catch { imageMissing(img); continue; }
     // Check the resolved URL: new URL() drops spaces and tabs (" https://x", "ht\ttps://x").
-    if (url.protocol === "http:" || url.protocol === "https:") img.replaceWith(placeholder(`${t("remoteImage")}: ${url.href}`));
+    if (url.protocol === "http:" || url.protocol === "https:") img.replaceWith(placeholder(`${t("remoteImage")}: ${withAlt(img, url.href)}`));
     else if (url.protocol === "data:" ? /^data:image\//i.test(url.href) : localUrl(url.href)) img.src = url.href;
     else imageMissing(img);
   }
@@ -214,9 +218,11 @@ const twoFrames = () => new Promise((resolve) => requestAnimationFrame(() => req
 
 let renders = 0;
 // html: HTML from FolioCore. base: URL that relative image paths resolve against (folio://doc/<folder>/).
+// lang: language of the document (e.g. from the front matter), empty when unknown.
 // Resolves when the text is painted; diagrams follow when they become visible.
-async function folioRender(html, { base, strings, fontSize } = {}) {
+async function folioRender(html, { base, strings, fontSize, lang } = {}) {
   const id = ++renders;
+  if (lang) document.documentElement.lang = lang; else document.documentElement.removeAttribute("lang");
   options = { base: base ?? document.baseURI, strings: { ...DEFAULT_STRINGS, ...strings } };
   if (fontSize) folioSetFontSize(fontSize);
   const template = document.createElement("template"); // inert: loads no images, runs nothing
@@ -255,7 +261,12 @@ doc.addEventListener("click", (e) => {
   if (href.startsWith("#")) {
     let target;
     try { target = document.getElementById(decodeURIComponent(href.slice(1))); } catch {}
-    target?.scrollIntoView();
+    if (target) {
+      // Move focus too, so Tab continues at the target (WCAG 2.4.3).
+      if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+      target.focus({ preventScroll: true });
+      target.scrollIntoView();
+    }
   } else if (openable(href)) {
     post({ open: href }); // Swift checks the same allowlist again
   }

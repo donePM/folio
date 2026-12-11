@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Loads KaTeX, Mermaid, highlight.js and morphdom in fixed versions into web/vendor/ and checks their SHA-256.
+# Loads (when web/vendor/VERSIONS is missing or outdated) KaTeX, Mermaid, highlight.js and morphdom in fixed versions into web/vendor/ and checks their SHA-256.
 set -euo pipefail
 cd "$(dirname "$0")/../web"
 
@@ -13,6 +13,13 @@ HLJS_LIGHT_SHA=3a9a5def8b9c311e5ae43abde85c63133185eed4f0d9f67fea4b00a8308cf066
 HLJS_DARK_SHA=9f208d022102b1d0c7aebfecd8e42ca7997d5de636649d2b31ea63093d809019
 MORPHDOM=2.7.8
 MORPHDOM_SHA=1bea1e3733860f75e851bf53e2cd97af8bd24d88e70f15cc643f4a737cd2fe2a
+
+# The stamp records what web/vendor/ holds; a changed version or SHA above loads everything again.
+stamp="katex $KATEX $KATEX_SHA
+mermaid $MERMAID $MERMAID_SHA
+highlight.js $HLJS $HLJS_SHA $HLJS_LIGHT_SHA $HLJS_DARK_SHA
+morphdom $MORPHDOM $MORPHDOM_SHA"
+[ "$(cat vendor/VERSIONS 2>/dev/null)" = "$stamp" ] && exit 0
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/folio-vendor.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
@@ -37,4 +44,5 @@ cp -R "$tmp/package/dist/katex.min.js" "$tmp/package/dist/katex.min.css" "$tmp/p
 cp "$tmp/mermaid.min.js" vendor/mermaid/
 cp "$tmp/highlight.min.js" "$tmp/github.min.css" "$tmp/github-dark.min.css" vendor/highlight/
 cp "$tmp/morphdom-umd.min.js" vendor/morphdom/
+echo "$stamp" > vendor/VERSIONS
 echo "vendor: KaTeX $KATEX, Mermaid $MERMAID, highlight.js $HLJS, morphdom $MORPHDOM"
