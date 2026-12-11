@@ -19,4 +19,11 @@ import Testing
         #expect(doc.html.contains("<h1 data-sourcepos=\"5:1-5:7\">"))
         #expect(doc.frontmatter == .entries([.init(key: "a", value: .text("1"))]))
     }
+
+    @Test func unicodeSeparatorsStayInBody() {
+        let doc = Document.render(data: Data("---\na: 1\n---\nx\u{2028}y\u{85}z\n\n# T\n".utf8))
+        #expect(doc.html.contains("x\u{2028}y\u{85}z"))
+        #expect(doc.html.contains("<h1 data-sourcepos=\"6:1-6:3\">"))
+        #expect(Frontmatter.split("---\r\na: 1\r\n---\r\nb\u{2028}c\r\n").body == "b\u{2028}c\r\n")
+    }
 }

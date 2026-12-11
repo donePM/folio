@@ -23,14 +23,16 @@ public enum Frontmatter: Equatable, Sendable {
     /// Splits off a frontmatter block: first line exactly `---`, ends at the next line `---` or `...`.
     /// `lines` is the number of lines the block takes, closing line included (0 without frontmatter).
     public static func split(_ text: String) -> (yaml: String?, body: String, lines: Int) {
-        // `\r\n` is one Character, so isNewline also covers CRLF (and a lone CR, as in CommonMark).
-        var lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        // Only LF, CRLF and CR end a line (CommonMark, YAML 1.2); not U+2028, U+0085, VT or FF.
+        let lines = text.split(omittingEmptySubsequences: false,
+                               whereSeparator: { $0 == "\n" || $0 == "\r\n" || $0 == "\r" })
         guard lines.count > 1, lines[0] == "---",
               let end = (1..<lines.count).first(where: { lines[$0] == "---" || lines[$0] == "..." })
         else { return (nil, text, 0) }
         let yaml = lines[1..<end].joined(separator: "\n")
-        lines.removeFirst(end + 1)
-        return (yaml, lines.joined(separator: "\n"), end + 1)
+        // The body stays the untouched rest of the original text.
+        let body = end + 1 < lines.count ? String(text[lines[end + 1].startIndex...]) : ""
+        return (yaml, body, end + 1)
     }
 
     /// Parses the YAML of `split`; the error line is shifted by one for the opening `---`.
