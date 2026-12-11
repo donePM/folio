@@ -9,6 +9,11 @@ let package = Package(
         .target(name: "FolioCore"),
         .executableTarget(name: "FolioApp", dependencies: ["FolioCore"]),
         // One test target only: SwiftPM passes the swift-testing macro plugin to just one test target.
-        .testTarget(name: "FolioTests", dependencies: ["FolioCore"]),
+        // SwiftPM sometimes drops the TestingMacros plugin from the compile command (`plugin for module 'TestingMacros' not found`); the explicit path keeps `swift build --build-tests` working.
+        .testTarget(
+            name: "FolioTests",
+            dependencies: ["FolioCore"],
+            swiftSettings: [.unsafeFlags(["-plugin-path", "/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing"])]
+        ),
     ]
 )
