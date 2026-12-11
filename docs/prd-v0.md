@@ -135,6 +135,10 @@ Jede Anforderung gilt als erfüllt, wenn alle ihre Akzeptanzkriterien (AK) autom
 
 ### Quick Look
 
+Ein visuelles Mockup ist hier zu sehen:
+
+![](./mockups/quick-look.png)
+
 **FR-1.7 Vorschau im Finder.** Die Leertaste zeigt .md, .markdown und .mdc gerendert an, nur lesend.
 
 - AK: Die Vorschau rendert GFM sowie `latex`-, `math`- und `mermaid`-Blöcke wie die App (abhängig von Spike S3).
@@ -142,6 +146,10 @@ Jede Anforderung gilt als erfüllt, wenn alle ihre Akzeptanzkriterien (AK) autom
 - AK: Die Vorschau folgt dem System-Theme (siehe E12).
 
 ### Viewer
+
+Ein visuelles Mockup ist hier zu sehen:
+
+![](./mockups/viewer.png)
 
 **FR-1.8 Startmodus.** Neue Fenster starten im Viewer.
 

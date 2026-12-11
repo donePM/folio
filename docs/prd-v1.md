@@ -58,6 +58,11 @@ Phase 1 klärt die technischen Annahmen, bevor v1 gebaut wird. Jeder Spike endet
 
 ### Viewer und Editor
 
+Ein visuelles Mockup ist hier zu sehen:
+
+![](./mockups/editor.png)
+
+
 **FR-1.8B Startmodus.** Neue Fenster starten im Viewer. In den Einstellungen lässt sich das dauerhaft auf Editor umstellen.
 
 **FR-1.9 Umschalten.** Cmd+E und ein Toolbar-Schalter wechseln zwischen Viewer und Editor.
