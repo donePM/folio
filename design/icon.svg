@@ -1,0 +1,65 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Deep Slate macOS Squircle Background -->
+    <linearGradient id="folioBg" x1="48" y1="32" x2="464" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E232D"/>
+      <stop offset="55%" stop-color="#151922"/>
+      <stop offset="100%" stop-color="#0E1117"/>
+    </linearGradient>
+
+    <!-- Subtle Inner Rim Highlight -->
+    <linearGradient id="folioRim" x1="256" y1="28" x2="256" y2="484" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.03"/>
+    </linearGradient>
+
+    <!-- Folio Sheet Surface -->
+    <linearGradient id="folioSheet" x1="112" y1="88" x2="400" y2="424" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#252B37"/>
+      <stop offset="100%" stop-color="#1A1F29"/>
+    </linearGradient>
+
+    <!-- Folded Corner Accent -->
+    <linearGradient id="folioFold" x1="316" y1="88" x2="396" y2="168" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B4354"/>
+      <stop offset="100%" stop-color="#272D3A"/>
+    </linearGradient>
+
+    <!-- Rust Amber/Copper Accent Gradient -->
+    <linearGradient id="rustAccent" x1="310" y1="220" x2="380" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="50%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#EA580C"/>
+    </linearGradient>
+
+    <!-- Drop Shadow for Folio Sheet -->
+    <filter id="sheetShadow" x="84" y="68" width="344" height="384" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#06080C" flood-opacity="0.55"/>
+    </filter>
+  </defs>
+
+  <!-- macOS Rounded Squircle -->
+  <rect x="28" y="28" width="456" height="456" rx="104" fill="url(#folioBg)"/>
+  <rect x="29" y="29" width="454" height="454" rx="103" stroke="url(#folioRim)" stroke-width="2"/>
+
+  <!-- Folio Document Page with Folded Top-Right Corner -->
+  <g filter="url(#sheetShadow)">
+    <path d="M112 124C112 104.118 128.118 88 148 88H318L396 166V388C396 407.882 379.882 424 360 424H148C128.118 424 112 407.882 112 388V124Z" fill="url(#folioSheet)"/>
+    <path d="M112.75 124C112.75 104.532 128.532 88.75 148 88.75H317.689L395.25 166.311V388C395.25 407.468 379.468 423.25 360 423.25H148C128.532 423.25 112.75 407.468 112.75 388V124Z" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="1.5"/>
+  </g>
+
+  <!-- Folded Page Dog-Ear -->
+  <path d="M318 88L396 166H342C328.745 166 318 155.255 318 142V88Z" fill="url(#folioFold)"/>
+  <path d="M318 88L396 166" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1.5"/>
+
+  <!-- Frontmatter Metadata Indicator Pills -->
+  <rect x="148" y="132" width="84" height="10" rx="5" fill="#F59E0B" fill-opacity="0.85"/>
+  <rect x="148" y="152" width="128" height="8" rx="4" fill="#64748B" fill-opacity="0.55"/>
+  <line x1="148" y1="180" x2="360" y2="180" stroke="#334155" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Bold Markdown 'M' Monogram -->
+  <path d="M150 346V224L212 290L274 224V346" stroke="#F8FAFC" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Rust Copper Downward Arrow / Execution Mark -->
+  <path d="M342 224V340M342 340L306 304M342 340L378 304" stroke="url(#rustAccent)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
