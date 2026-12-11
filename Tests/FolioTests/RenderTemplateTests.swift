@@ -24,7 +24,7 @@ private final class WebDir: NSObject, WKURLSchemeHandler {
 /// Raw HTML that must neither run nor load anything, in the view and in the export (which has no CSP).
 private let hostile = """
     <h1>Titel</h1><h2>Titel</h2>
-    <script>alert(1)</script><img src="x" onerror="alert(1)"><iframe src="https://example.com"></iframe>
+    <script>alert(1)</script><img src="x" name="createElement" onerror="alert(1)"><iframe src="https://example.com"></iframe>
     <a href="javascript:alert(1)">a</a><a href="java\tscript:alert(1)">b</a><a href="https://example.com">ok</a>
     <base href="folio://doc/"><meta http-equiv="refresh" content="0"><link rel="stylesheet" href="e.css">
     <style>body{display:none}</style><form action="https://example.com"><button>f</button></form>
@@ -51,6 +51,7 @@ private let check = """
       view: bad(doc), export: bad(t.content),
       ids: [...doc.querySelectorAll("h1, h2")].map((h) => h.id),
       placeholders: doc.querySelectorAll(".folio-placeholder").length,
+      clobbered: typeof document.createElement !== "function",
     });
     """
 
@@ -70,4 +71,5 @@ func renderTemplateDropsActiveContent() async throws {
     #expect(result["export"] as? [String] == [])
     #expect(result["ids"] as? [String] == ["titel", "titel-1"])
     #expect(result["placeholders"] as? Int == 3) // remote, network path, missing x
+    #expect(result["clobbered"] as? Bool == false) // <img name="createElement"> must not shadow document.createElement
 }

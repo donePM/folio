@@ -173,7 +173,8 @@ function sanitize(root, fromMermaid = false) {
       const link = n === "href" && (el.localName === "a" || el.localName === "area");
       // prepare() checks it after resolving; the export pass keeps the data: images prepare() allowed.
       const imgSrc = n === "src" && el.localName === "img" && (!fromMermaid || /^data:image\//i.test(value));
-      const bad = n.startsWith("on") || n === "srcset"
+      // name (and id of e.g. <object>) become properties of document: <img name="createElement"> would clobber it.
+      const bad = n.startsWith("on") || n === "srcset" || n === "name" || (n === "id" && value in document)
         || (URL_ATTRS.has(n) && !imgSrc && !(link ? safeUrl(value) : localUrl(value)));
       // Any SVG attribute may be a presentation attribute (fill, filter, cursor, marker-end, …) parsed as CSS.
       const css = n === "style" || el.namespaceURI === SVG_NS ? cleanCss(value) : value;
