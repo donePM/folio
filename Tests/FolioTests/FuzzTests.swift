@@ -53,6 +53,13 @@ import Testing
                      "---\n" + String(repeating: "a: 1\n", count: 1000), bomb] {
             check(Data(text.utf8))
         }
+        // Deep nesting would overflow the stack in Yams.compose.
+        for yaml in ["a: " + String(repeating: "[", count: 100_000), "a: " + String(repeating: "{a: ", count: 20_000),
+                     (0..<200).map { String(repeating: " ", count: $0) + "k:" }.joined(separator: "\n"),
+                     String(repeating: "- ", count: 50_000) + "x"] {
+            check(Data(("---\n" + yaml + "\n---\n").utf8))
+            #expect(Frontmatter.parse(yaml) == .error(line: nil))
+        }
         #expect(Frontmatter.parse(String(bomb.dropFirst(4).dropLast(4))) == .error(line: nil))
         check(Data([0xC0, 0x80, 0xED, 0xA0, 0x80, 0xF8]))
     }

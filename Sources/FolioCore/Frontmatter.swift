@@ -35,6 +35,7 @@ public enum Frontmatter: Equatable, Sendable {
 
     /// Parses the YAML of `split`; the error line is shifted by one for the opening `---`.
     public static func parse(_ yaml: String) -> Frontmatter {
+        guard yaml.utf8.count <= maxBytes, !tooDeep(yaml) else { return .error(line: nil) }
         do {
             guard let root = try Yams.compose(yaml: yaml) else { return .entries([]) }
             guard case let .mapping(map) = root else { return .error(line: root.mark.map { $0.line + 1 }) }
@@ -51,6 +52,25 @@ public enum Frontmatter: Equatable, Sendable {
 
     /// Aliases are expanded on serialize, so an anchor bomb would grow exponentially; cap the tree size.
     static let maxNodes = 10_000
+    static let maxBytes = 100_000
+    static let maxDepth = 64
+
+    /// Yams composes recursively, so deep nesting would overflow the stack; reject it before parsing.
+    /// Upper bound per line: open flow brackets plus the block prefix (indent, `- `, `? `, `: `), since
+    /// every block level needs at least one more column. Brackets inside quotes count too (false alarms only).
+    static func tooDeep(_ yaml: String) -> Bool {
+        var flow = 0
+        for line in yaml.split(separator: "\n", omittingEmptySubsequences: false) {
+            let prefix = line.prefix(while: { " \t-?:".contains($0) }).count
+            if prefix > maxDepth { return true }
+            for c in line.utf8 {
+                if c == UInt8(ascii: "[") || c == UInt8(ascii: "{") { flow += 1 }
+                if c == UInt8(ascii: "]") || c == UInt8(ascii: "}") { flow = max(0, flow - 1) }
+                if flow + prefix > maxDepth { return true }
+            }
+        }
+        return false
+    }
 
     static func fits(_ node: Node, _ budget: inout Int) -> Bool {
         budget -= 1
