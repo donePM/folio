@@ -118,10 +118,31 @@ dark.addEventListener("change", () => {
 
 // --- Preparation of the parsed HTML ---
 // Raw HTML may contain elements that navigate, load or run something; they never reach #doc.
-const ACTIVE = "base, meta, link, script, style, iframe, frame, frameset, object, embed, form, noscript, template";
+// SVG animation elements can set href to javascript: at run time, so they go too.
+const ACTIVE = "base, meta, link, script, style, iframe, frame, frameset, object, embed, form, noscript, template, animate, set";
+const URL_ATTRS = new Set(["href", "xlink:href", "src", "action", "formaction", "poster", "background", "cite"]);
+
+// Allowlist: http(s), mailto and scheme-less (relative or #anchor) URLs. Browsers drop control chars and spaces
+// before parsing a scheme ("java\tscript:"), so they are removed before the check.
+function urlScheme(value) {
+  return /^([a-z][a-z0-9+.-]*):/i.exec(value.replace(/[\u0000-\u0020\u007f]/g, ""))?.[1].toLowerCase();
+}
+const safeUrl = (value) => ["http", "https", "mailto", undefined].includes(urlScheme(value));
+
+// The export (folioExportBody) runs without the CSP, so handlers and script URLs must not survive here.
+function sanitize(root) {
+  for (const el of root.querySelectorAll(ACTIVE)) el.remove();
+  for (const el of root.querySelectorAll("*")) {
+    for (const { name, value } of [...el.attributes]) {
+      const n = name.toLowerCase();
+      const dataImage = n === "src" && el.localName === "img" && /^data:image\//i.test(value.trim());
+      if (n.startsWith("on") || n === "srcset" || (URL_ATTRS.has(n) && !safeUrl(value) && !dataImage)) el.removeAttribute(name);
+    }
+  }
+}
 
 async function prepare(root) {
-  for (const el of root.querySelectorAll(ACTIVE)) el.remove();
+  sanitize(root);
   const seen = new Map();
   for (const h of root.querySelectorAll("h1, h2, h3, h4, h5, h6")) if (!h.id) h.id = slug(h.textContent, seen);
 
@@ -178,6 +199,13 @@ async function folioRender(html, { base, strings, fontSize } = {}) {
 // Images that fail to load become a placeholder with the file name (error does not bubble, so capture).
 doc.addEventListener("error", (e) => { if (e.target instanceof HTMLImageElement) imageMissing(e.target); }, true);
 
+// Only web and mail links and relative Markdown files go to Swift; everything else is dropped.
+const openable = (href) => {
+  const scheme = urlScheme(href);
+  return scheme === "http" || scheme === "https" || scheme === "mailto"
+    || (scheme === undefined && /\.(md|markdown)$/i.test(href.split(/[?#]/)[0]));
+};
+
 doc.addEventListener("click", (e) => {
   if (e.target instanceof HTMLInputElement && e.target.type === "checkbox") { e.preventDefault(); return; }
   const a = e.target.closest?.("a[href], area[href]");
@@ -188,8 +216,8 @@ doc.addEventListener("click", (e) => {
     let target;
     try { target = document.getElementById(decodeURIComponent(href.slice(1))); } catch {}
     target?.scrollIntoView();
-  } else {
-    post({ open: href });
+  } else if (openable(href)) {
+    post({ open: href }); // Swift checks the same allowlist again
   }
 });
 
