@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<!-- Only scripts from the bundle; no network. Inline styles are needed by KaTeX and Mermaid. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src folio:; style-src folio: 'unsafe-inline'; font-src folio:; img-src folio: data:">
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 15px/1.6 -apple-system, sans-serif; max-width: 46em; margin: 2em auto; padding: 0 1.5em; }
+  #doc { white-space: pre-wrap; }
+  pre, code { font: 13px/1.45 ui-monospace, monospace; }
+  pre { background: rgba(127, 127, 127, .1); padding: .8em; overflow-x: auto; white-space: pre; }
+  .math, .mermaid { margin: 1em 0; text-align: center; }
+  .folio-error { color: #c62828; text-align: left; white-space: pre-wrap; font: 13px ui-monospace, monospace; }
+  @media print {
+    pre, .math, .mermaid, svg, table, tr, img { break-inside: avoid; }
+  }
+</style>
+<script src="../vendor/katex/katex.min.js"></script>
+</head>
+<body>
+<main id="doc"></main>
+<script>
+"use strict";
+const post = (msg) => window.webkit?.messageHandlers?.folio?.postMessage(msg);
+
+// shortcut: fences found by regex in the escaped text, no Markdown parser; drop when FolioCore emits <pre><code class="language-…">.
+const FENCE = /^```(\w+)[^\n]*\n([\s\S]*?)^```[ \t]*$/gm;
+const fencesToCode = (html) => html.replace(FENCE, (_, lang, body) => `<pre><code class="language-${lang}">${body}</code></pre>`);
+
+let mermaidLoad;
+function loadMermaid() {
+  return mermaidLoad ??= new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "../vendor/mermaid/mermaid.min.js";
+    s.onload = () => { mermaid.initialize({ startOnLoad: false, securityLevel: "strict" }); resolve(); };
+    s.onerror = reject;
+    document.head.append(s);
+  });
+}
+
+function showError(block, error, source) {
+  block.classList.add("folio-error");
+  block.textContent = `${error.message ?? error}\n\n${source}`;
+}
+
+let renders = 0;
+// Called from Swift with HTML-escaped document text. Text first, diagrams afterwards.
+async function folioRender(html) {
+  const id = ++renders;
+  const doc = document.getElementById("doc");
+  doc.innerHTML = fencesToCode(html);
+
+  for (const code of doc.querySelectorAll("code.language-math, code.language-latex")) {
+    const block = document.createElement("div");
+    block.className = "math";
+    try { katex.render(code.textContent, block, { displayMode: true, throwOnError: true }); }
+    catch (e) { showError(block, e, code.textContent); }
+    code.parentElement.replaceWith(block);
+  }
+
+  // Second rAF runs after the first frame with the text has been painted.
+  requestAnimationFrame(() => requestAnimationFrame(() => post(id)));
+
+  const diagrams = [...doc.querySelectorAll("code.language-mermaid")];
+  if (!diagrams.length) return;
+  await loadMermaid();
+  for (const [i, code] of diagrams.entries()) {
+    const block = document.createElement("div");
+    block.className = "mermaid";
+    const source = code.textContent;
+    code.parentElement.replaceWith(block);
+    try { block.innerHTML = (await mermaid.render(`mermaid-${id}-${i}`, source)).svg; }
+    catch (e) { showError(block, e, source); }
+  }
+}
+
+post("ready");
+</script>
+</body>
+</html>

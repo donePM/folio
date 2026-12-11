@@ -7,3 +7,4 @@ DerivedData/
 build/
 *.app
 .test.log
+spikes/vendor/
