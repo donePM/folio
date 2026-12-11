@@ -16,6 +16,12 @@ import Testing
         #expect(!out.lowercased().contains("on"))
     }
 
+    @Test func escapesCDATAInForeignContent() {
+        let out = HTMLSanitizer.clean("<svg>\n<![CDATA[><a title=\"]]><img src=x onerror=alert(1)>\">")
+        #expect(!out.contains("<![CDATA["))
+        #expect(out.contains("&lt;![CDATA["))
+    }
+
     @Test func removesIframe() {
         #expect(!html("<iframe src=\"https://example.com\"></iframe>").contains("iframe"))
     }

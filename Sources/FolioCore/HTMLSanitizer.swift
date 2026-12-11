@@ -68,6 +68,8 @@ enum HTMLSanitizer {
     /// End of a comment (`<!--`), declaration (`<!`) or processing instruction (`<?`), as a browser reads it.
     static func declarationEnd(_ s: [UInt8], _ i: Int) -> Int? {
         guard i + 1 < s.count, s[i + 1] == UInt8(ascii: "!") || s[i + 1] == UInt8(ascii: "?") else { return nil }
+        // In <svg>/<math> CDATA ends only at `]]>`, not at `>`: returning nil escapes the `<` as `&lt;`.
+        if i + 9 <= s.count, lower(s[i..<(i + 9)]) == "<![cdata[" { return nil }
         if has(s, i, "<!--") {
             let j = i + 4
             if has(s, j, ">") { return j + 1 }
