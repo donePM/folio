@@ -19,9 +19,11 @@ import UniformTypeIdentifiers
                 ("not print and (prefers-color-scheme: dark)", try read("vendor/highlight/github-dark.min.css")),
                 (nil, try read("folio.css")),
             ]
-            let html = HTMLExport.document(title: title, body: try await viewer.exportBody(), css: css) {
-                try? Data(contentsOf: root.appending(path: "vendor/katex/fonts").appending(path: $0))
-            }
+            let (body, lang) = try await viewer.exportBody()
+            let html = HTMLExport.document(title: title, lang: lang, body: body, css: css,
+                                           missingImage: String(localized: "Image not readable"),
+                                           font: { try? Data(contentsOf: root.appending(path: "vendor/katex/fonts").appending(path: $0)) },
+                                           image: { WebResources.file(for: $0, appRoot: root).flatMap { try? Data(contentsOf: $0) } })
             try html.write(to: url, atomically: true, encoding: .utf8)
         } catch {
             window.presentError(error)
@@ -30,6 +32,7 @@ import UniformTypeIdentifiers
 
     /// Prints with the print panel, or with `pdf` saves straight into that file without any panel.
     static func print(_ viewer: ViewerController, window: NSWindow, pdf: URL? = nil) async {
+        defer { viewer.endExport() }
         do { try await viewer.prepareExport() } catch { window.presentError(error); return } // light Mermaid
         let info = NSPrintInfo.shared.copy() as! NSPrintInfo
         info.paperSize = NSSize(width: 595, height: 842) // A4 in points
@@ -44,13 +47,13 @@ import UniformTypeIdentifiers
         operation.showsPrintPanel = pdf == nil
         operation.showsProgressPanel = pdf == nil
         // The colors are light already: folio.css and the highlight styles switch on @media print.
-        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
-            let delegate = PrintDone { done.resume() }
+        let success = await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in
+            let delegate = PrintDone { done.resume(returning: $0) }
             operation.runModal(for: window, delegate: delegate,
                                didRun: #selector(PrintDone.printOperationDidRun(_:success:contextInfo:)), contextInfo: nil)
             objc_setAssociatedObject(operation, &PrintDone.key, delegate, .OBJC_ASSOCIATION_RETAIN) // runModal does not retain it
         }
-        viewer.endExport()
+        if let pdf, !success { window.presentError(CocoaError(.fileWriteUnknown, userInfo: [NSURLErrorKey: pdf])) }
     }
 
     static func pdf(_ viewer: ViewerController, source: URL, window: NSWindow) async {
@@ -64,7 +67,7 @@ import UniformTypeIdentifiers
 
 private final class PrintDone: NSObject {
     nonisolated(unsafe) static var key = 0
-    let done: () -> Void
-    init(_ done: @escaping () -> Void) { self.done = done }
-    @objc func printOperationDidRun(_ operation: NSPrintOperation, success: Bool, contextInfo: UnsafeMutableRawPointer?) { done() }
+    let done: (Bool) -> Void
+    init(_ done: @escaping (Bool) -> Void) { self.done = done }
+    @objc func printOperationDidRun(_ operation: NSPrintOperation, success: Bool, contextInfo: UnsafeMutableRawPointer?) { done(success) }
 }

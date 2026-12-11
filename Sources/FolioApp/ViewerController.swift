@@ -114,10 +114,12 @@ final class ViewerController: NSViewController, WKNavigationDelegate {
 
     func endExport() { call("folioEndExport()") }
 
-    func exportBody() async throws -> String {
+    func exportBody() async throws -> (body: String, lang: String) {
+        defer { endExport() } // prepareExport() switches to light before it can throw
         try await prepareExport()
-        defer { endExport() }
-        return try await web.callAsyncJavaScript("return folioExportBody()", contentWorld: .page) as? String ?? ""
+        let r = try await web.callAsyncJavaScript("return [folioExportBody(), document.documentElement.lang]",
+                                                  contentWorld: .page) as? [String]
+        return (r?.first ?? "", r?.last ?? "")
     }
 
     func printOperation(_ info: NSPrintInfo) -> NSPrintOperation {

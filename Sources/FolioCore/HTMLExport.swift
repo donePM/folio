@@ -1,25 +1,32 @@
 import Foundation
+import UniformTypeIdentifiers
 
-/// FR-1.23: one self-contained HTML file, offline in any browser: styles inline, KaTeX fonts as data URLs, no script.
+/// FR-1.23: one self-contained HTML file, offline in any browser: styles inline, KaTeX fonts and images as data URLs, no script.
 public enum HTMLExport {
     /// `css` in the order of index.html; `media` wraps a sheet like the media attribute of its link.
     /// `font` returns the bytes of a KaTeX font by its name below fonts/, e.g. "KaTeX_Main-Regular.woff2".
-    public static func document(title: String, body: String, css: [(media: String?, text: String)],
-                                font: (String) -> Data?) -> String {
+    /// `image` returns the bytes of a `folio:` image URL of the viewer; nil turns the image into a placeholder.
+    public static func document(title: String, lang: String, body: String, css: [(media: String?, text: String)],
+                                missingImage: String = "Image not readable",
+                                font: (String) -> Data?, image: (URL) -> Data?) -> String {
         let styles = css.map { sheet in
             let text = inlineFonts(sheet.text, font: font)
             return "<style>\n" + (sheet.media.map { "@media \($0) {\n\(text)\n}" } ?? text) + "\n</style>"
         }
+        // Diagrams are always rendered light (folioPrepareExport), so their card stays light in a dark browser.
         return """
             <!doctype html>
-            <html>
+            <html lang="\(escape(lang))">
             <head>
             <meta charset="utf-8">
             <title>\(escape(title))</title>
             \(styles.joined(separator: "\n"))
+            <style>
+            .mermaid { background: #fff; }
+            </style>
             </head>
             <body>
-            <main id="doc">\(body)</main>
+            <main id="doc">\(inlineImages(body, missing: missingImage, image: image))</main>
             </body>
             </html>
 
@@ -35,8 +42,23 @@ public enum HTMLExport {
             }
     }
 
+    /// `body` is serialized by WebKit: attributes in double quotes, `&` and `"` escaped.
+    static func inlineImages(_ body: String, missing: String, image: (URL) -> Data?) -> String {
+        body.replacing(/<img\b[^>]*?\ssrc="(folio:[^"]*)"[^>]*>/) { match in
+            let tag = String(match.0), src = String(match.1).replacingOccurrences(of: "&amp;", with: "&")
+            if let url = URL(string: src), let data = image(url) {
+                let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+                return tag.replacingOccurrences(of: "src=\"\(match.1)\"", with: "src=\"data:\(mime);base64,\(data.base64EncodedString())\"")
+            }
+            // Like imageMissing() in render.js; the alt text is already escaped in the tag.
+            let alt = tag.firstMatch(of: /\salt="([^"]+)"/).map { String($0.1) }
+            let name = escape(URL(string: src)?.lastPathComponent ?? "")
+            return "<span class=\"folio-placeholder\">\(escape(missing)): \(alt.map { "\($0) (\(name))" } ?? name)</span>"
+        }
+    }
+
     static func escape(_ s: String) -> String {
         s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
-            .replacingOccurrences(of: ">", with: "&gt;")
+            .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
     }
 }
