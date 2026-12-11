@@ -1,0 +1,10 @@
+# CLAUDE.md
+
+Folio: SwiftUI app for macOS 26, built with the Command Line Tools, without Xcode.
+
+- Build: `SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk swift build --disable-sandbox`
+- Tests: `scripts/test.sh --disable-sandbox` (Swift Testing; retries once when the macro plugin is missing)
+- Always pass `--disable-sandbox`: the factory already runs every command in a sandbox, and a second one fails.
+- No XCTest, no xcodebuild, no .xcodeproj. One test target (`FolioTests`); add new test files there.
+- Logic goes into `FolioCore` so it can be tested; `FolioApp` holds only the SwiftUI shell.
+- PRD and mockups live in `docs/`.
