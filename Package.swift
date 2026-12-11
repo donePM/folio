@@ -16,6 +16,14 @@ let package = Package(
             .product(name: "Yams", package: "Yams"),
         ]),
         .executableTarget(name: "FolioApp", dependencies: ["FolioCore"]),
+        // Quick Look extension (FR-1.7); scripts/bundle.sh wraps the binary in Contents/PlugIns/FolioQuickLook.appex.
+        .executableTarget(
+            name: "FolioQuickLook", dependencies: ["FolioCore"],
+            swiftSettings: [.unsafeFlags(["-application-extension"])],
+            linkerSettings: [
+                .unsafeFlags(["-application-extension", "-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"]),
+                .linkedFramework("QuickLookUI"),
+            ]),
         // One test target only: SwiftPM passes the swift-testing macro plugin to just one test target.
         .testTarget(name: "FolioTests", dependencies: ["FolioCore"]),
     ]

@@ -41,4 +41,25 @@ import Testing
         #expect(c("data:text/html,x") == .ignored)
         #expect(c("ftp://example.com/x.md") == .ignored)
     }
+
+    @Test func renderArguments() {
+        let file = URL(filePath: "/Users/a/My Docs/readme.md")
+        let invalid = Viewer.renderArguments(Document.render(data: Data([0x66, 0xFF])), fileURL: file)
+        #expect(invalid.html.hasPrefix("<p class=\"folio-placeholder\">"))
+        #expect(!invalid.html.dropFirst(30).dropLast(4).contains("<"))
+        #expect(invalid.options["base"] as? String == "folio://doc/Users/a/My%20Docs/")
+        #expect(invalid.options["fontSize"] == nil)
+        let valid = Viewer.renderArguments(Document.render(data: Data("# Hi".utf8)), fileURL: file)
+        #expect(valid.html.contains("<h1"))
+        #expect((valid.options["strings"] as? [String: String])?.keys.sorted() == ["imageMissing", "remoteImage"])
+    }
+
+    @Test func navigationOnlyToTemplateOnce() {
+        let t = Viewer.template
+        #expect(Viewer.allowsNavigation(to: t, isMainFrame: true, templateLoaded: false))
+        #expect(!Viewer.allowsNavigation(to: t, isMainFrame: true, templateLoaded: true))
+        #expect(!Viewer.allowsNavigation(to: t, isMainFrame: false, templateLoaded: false))
+        #expect(!Viewer.allowsNavigation(to: URL(string: "https://example.com")!, isMainFrame: true, templateLoaded: false))
+        #expect(!Viewer.allowsNavigation(to: nil, isMainFrame: true, templateLoaded: false))
+    }
 }

@@ -7,15 +7,23 @@ app=build/Folio.app
 
 scripts/vendor.sh # no-op when web/vendor/ matches the pinned versions
 swift build -c release --arch arm64 "$@"
-bin=$(swift build -c release --arch arm64 --show-bin-path "$@")/Folio
+bin=$(swift build -c release --arch arm64 --show-bin-path "$@")
+appex=$app/Contents/PlugIns/FolioQuickLook.appex
 
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$bin" "$app/Contents/MacOS/"
+cp "$bin/Folio" "$app/Contents/MacOS/"
 cp App/Info.plist "$app/Contents/"
 cp -R App/*.lproj "$app/Contents/Resources/"
 cp -R web "$app/Contents/Resources/"
-plutil -lint "$app/Contents/Info.plist" >/dev/null
+# Quick Look extension: SwiftPM builds it as the executable FolioQuickLook (entry _NSExtensionMain, see Package.swift).
+mkdir -p "$appex/Contents/MacOS" "$appex/Contents/Resources"
+cp "$bin/FolioQuickLook" "$appex/Contents/MacOS/"
+cp App/QuickLook-Info.plist "$appex/Contents/Info.plist"
+cp -R App/*.lproj web "$appex/Contents/Resources/"
+plutil -lint "$app/Contents/Info.plist" "$appex/Contents/Info.plist" >/dev/null
+# Inside out: the extension first (sandboxed), then the app, whose seal covers the signed extension.
+codesign --force --options runtime --entitlements App/QuickLook.entitlements --sign - "$appex"
 codesign --force --options runtime --sign - "$app"
 codesign --verify --deep --strict "$app"
 echo "built $app"
