@@ -87,6 +87,10 @@ final class PreviewViewController: NSViewController, QLPreviewingController {
         Task {
             let result = try? await web.callAsyncJavaScript("""
                 await folioDone;
+                // folioDone does not wait for images; an img that onerror replaced has fired its error, so it counts as done.
+                await Promise.all([...document.images].map(i => i.complete ? null : new Promise(r => {
+                  i.addEventListener('load', r); i.addEventListener('error', r);
+                })));
                 return JSON.stringify({
                   katex: document.querySelector('.katex') !== null,
                   mermaidSVG: document.querySelector('.mermaid svg') !== null,
