@@ -28,6 +28,7 @@ function placeholder(text, className = "folio-placeholder") {
 function errorBlock(className, error, source) {
   const div = document.createElement("div");
   div.className = `${className} folio-error`;
+  div.lang = "en"; // KaTeX and Mermaid report in English
   div.textContent = `${error?.message ?? error}\n\n${source}`;
   return div;
 }
@@ -91,7 +92,7 @@ function mermaidEntry(source, th) {
 function fillMermaid(block, result) {
   block.removeAttribute("aria-busy");
   block.className = result.error ? "mermaid folio-error" : "mermaid";
-  if (result.error) block.textContent = `${result.error}\n\n${block.dataset.source}`;
+  if (result.error) { block.textContent = `${result.error}\n\n${block.dataset.source}`; block.lang = "en"; }
   else block.replaceChildren(result.svg.cloneNode(true)); // nodes, not a string: no second parse
 }
 
@@ -173,8 +174,9 @@ function sanitize(root, fromMermaid = false) {
       const link = n === "href" && (el.localName === "a" || el.localName === "area");
       // prepare() checks it after resolving; the export pass keeps the data: images prepare() allowed.
       const imgSrc = n === "src" && el.localName === "img" && (!fromMermaid || /^data:image\//i.test(value));
-      // name (and id of e.g. <object>) become properties of document: <img name="createElement"> would clobber it.
-      const bad = n.startsWith("on") || n === "srcset" || n === "name" || (n === "id" && value in document)
+      // name, and the id of these elements, become properties of document: <img name="createElement"> would clobber it.
+      // Heading ids ("links", "title") are not named properties and must survive as anchors in the export.
+      const bad = n.startsWith("on") || n === "srcset" || n === "name" || (n === "id" && /^(img|form|embed|object|iframe)$/.test(el.localName) && value in document)
         || (URL_ATTRS.has(n) && !imgSrc && !(link ? safeUrl(value) : localUrl(value)));
       // Any SVG attribute may be a presentation attribute (fill, filter, cursor, marker-end, …) parsed as CSS.
       const css = n === "style" || el.namespaceURI === SVG_NS ? cleanCss(value) : value;
@@ -243,11 +245,11 @@ const twoFrames = () => new Promise((resolve) => requestAnimationFrame(() => req
 
 let renders = 0;
 // html: HTML from FolioCore. base: URL that relative image paths resolve against (folio://doc/<folder>/).
-// lang: language of the document (e.g. from the front matter), empty when unknown.
+// lang: language of the document (e.g. from the front matter); when empty, the system language.
 // Resolves when the text is painted; diagrams follow when they become visible.
 async function folioRender(html, { base, strings, fontSize, lang } = {}) {
   const id = ++renders;
-  if (lang) document.documentElement.lang = lang; else document.documentElement.removeAttribute("lang");
+  document.documentElement.lang = lang || navigator.language;
   options = { base: base ?? document.baseURI, strings: { ...DEFAULT_STRINGS, ...strings } };
   if (fontSize) folioSetFontSize(fontSize);
   const template = document.createElement("template"); // inert: loads no images, runs nothing

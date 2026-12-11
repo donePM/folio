@@ -23,7 +23,7 @@ private final class WebDir: NSObject, WKURLSchemeHandler {
 
 /// Raw HTML that must neither run nor load anything, in the view and in the export (which has no CSP).
 private let hostile = """
-    <h1>Titel</h1><h2>Titel</h2>
+    <h1>Titel</h1><h2>Titel</h2><h2>Links</h2>
     <script>alert(1)</script><img src="x" name="createElement" onerror="alert(1)"><iframe src="https://example.com"></iframe>
     <a href="javascript:alert(1)">a</a><a href="java\tscript:alert(1)">b</a><a href="https://example.com">ok</a>
     <base href="folio://doc/"><meta http-equiv="refresh" content="0"><link rel="stylesheet" href="e.css">
@@ -50,6 +50,7 @@ private let check = """
     return JSON.stringify({
       view: bad(doc), export: bad(t.content),
       ids: [...doc.querySelectorAll("h1, h2")].map((h) => h.id),
+      exportIds: [...t.content.querySelectorAll("h1, h2")].map((h) => h.id),
       placeholders: doc.querySelectorAll(".folio-placeholder").length,
       clobbered: typeof document.createElement !== "function",
     });
@@ -69,7 +70,8 @@ func renderTemplateDropsActiveContent() async throws {
     let result = try JSONSerialization.jsonObject(with: Data(json.utf8)) as! [String: Any]
     #expect(result["view"] as? [String] == [])
     #expect(result["export"] as? [String] == [])
-    #expect(result["ids"] as? [String] == ["titel", "titel-1"])
+    #expect(result["ids"] as? [String] == ["titel", "titel-1", "links"])
+    #expect(result["exportIds"] as? [String] == ["titel", "titel-1", "links"]) // "links" is in document: must stay an anchor
     #expect(result["placeholders"] as? Int == 3) // remote, network path, missing x
     #expect(result["clobbered"] as? Bool == false) // <img name="createElement"> must not shadow document.createElement
 }
