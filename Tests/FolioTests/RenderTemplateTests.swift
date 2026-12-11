@@ -61,13 +61,7 @@ private let check = """
 // WebKit cannot start its content process inside the factory's command sandbox; CI and local runs have none.
 @MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["SANDBOX_RUNTIME"] == nil), .timeLimit(.minutes(1)))
 func renderTemplateDropsActiveContent() async throws {
-    let config = WKWebViewConfiguration()
-    config.setURLSchemeHandler(WebDir(), forURLScheme: "folio")
-    let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 800, height: 600), configuration: config)
-    web.load(URLRequest(url: URL(string: "folio://app/index.html")!))
-    for _ in 0..<200 where try await web.callAsyncJavaScript("return typeof folioRender", contentWorld: .page) as? String != "function" {
-        try await Task.sleep(for: .milliseconds(50))
-    }
+    let web = try await loadTemplate()
     let json = try #require(try await web.callAsyncJavaScript(check, arguments: ["html": hostile], contentWorld: .page) as? String)
     let result = try JSONSerialization.jsonObject(with: Data(json.utf8)) as! [String: Any]
     #expect(result["view"] as? [String] == [])
@@ -78,4 +72,35 @@ func renderTemplateDropsActiveContent() async throws {
     #expect(result["clobbered"] as? Bool == false) // <img name="createElement"> must not shadow document.createElement
     #expect(result["svgLinkBlocked"] as? Bool == true) // SVG <a xlink:href> must not navigate the view
     #expect(result["openable"] as? [Bool] == [false, false, false, true]) // network paths never reach Swift
+}
+
+@MainActor private func loadTemplate() async throws -> WKWebView {
+    let config = WKWebViewConfiguration()
+    config.setURLSchemeHandler(WebDir(), forURLScheme: "folio")
+    let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 800, height: 600), configuration: config)
+    web.load(URLRequest(url: URL(string: "folio://app/index.html")!))
+    for _ in 0..<200 where try await web.callAsyncJavaScript("return typeof folioRender", contentWorld: .page) as? String != "function" {
+        try await Task.sleep(for: .milliseconds(50))
+    }
+    return web
+}
+
+/// Render B (cached), render A, render B again while A's diagram is still rendering: B must stay.
+private let staleMermaid = """
+    const diagram = (label) => `<pre><code class="language-mermaid">flowchart LR\n  ${label}</code></pre>`;
+    await folioRender(diagram("Beta"));
+    await renderMermaid(doc.querySelector(".mermaid"));
+    await folioRender(diagram("Alpha"));
+    const stale = renderMermaid(doc.querySelector(".mermaid"));
+    await folioRender(diagram("Beta"));
+    await stale;
+    return doc.querySelector(".mermaid").textContent;
+    """
+
+@MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["SANDBOX_RUNTIME"] == nil), .timeLimit(.minutes(1)))
+func staleMermaidRenderKeepsNewerDiagram() async throws {
+    let web = try await loadTemplate()
+    let text = try #require(try await web.callAsyncJavaScript(staleMermaid, contentWorld: .page) as? String)
+    #expect(text.contains("Beta"))
+    #expect(!text.contains("Alpha"))
 }

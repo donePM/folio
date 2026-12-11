@@ -99,9 +99,11 @@ function fillMermaid(block, result) {
 async function renderMermaid(block) {
   observer.unobserve(block);
   const th = theme();
-  const result = await mermaidEntry(block.dataset.source, th).promise;
-  // Theme may have changed meanwhile; refreshMermaid() has then replaced the block already.
-  if (th === theme()) fillMermaid(block, result);
+  const source = block.dataset.source;
+  const result = await mermaidEntry(source, th).promise;
+  // Theme may have changed meanwhile (refreshMermaid() has then replaced the block already), or morphdom has
+  // given the block a new source in place; the old result must not overwrite it.
+  if (th === theme() && block.dataset.source === source) fillMermaid(block, result);
 }
 
 const observer = new IntersectionObserver((entries) => {
