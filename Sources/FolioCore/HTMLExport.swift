@@ -42,17 +42,24 @@ public enum HTMLExport {
             }
     }
 
-    /// `body` is serialized by WebKit: attributes in double quotes, `&` and `"` escaped.
+    /// `body` is serialized by WebKit: attributes in double quotes, `&` and `"` escaped, `<` and `>` not.
     static func inlineImages(_ body: String, missing: String, image: (URL) -> Data?) -> String {
-        body.replacing(/<img\b[^>]*?\ssrc="(folio:[^"]*)"[^>]*>/) { match in
-            let tag = String(match.0), src = String(match.1).replacingOccurrences(of: "&amp;", with: "&")
+        // Quoted values match whole, so a `>` inside an attribute cannot end the tag early.
+        body.replacing(/<img\b(?:[^>"']|"[^"]*"|'[^']*')*>/) { match in
+            let tag = String(match.0)
+            var attrs: [String: String] = [:]
+            for m in tag.matches(of: /\s([^\s="'>\/]+)="([^"]*)"/) where attrs[String(m.1).lowercased()] == nil {
+                attrs[String(m.1).lowercased()] = String(m.2)
+            }
+            guard let raw = attrs["src"], raw.hasPrefix("folio:") else { return tag }
+            let src = raw.replacingOccurrences(of: "&amp;", with: "&")
             if let url = URL(string: src), let data = image(url) {
                 let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
-                return tag.replacingOccurrences(of: "src=\"\(match.1)\"", with: "src=\"data:\(mime);base64,\(data.base64EncodedString())\"")
+                return tag.replacingOccurrences(of: "src=\"\(raw)\"", with: "src=\"data:\(mime);base64,\(data.base64EncodedString())\"")
             }
-            // Like imageMissing() in render.js; WebKit escapes only & and " in attributes, so unescape and mask again.
-            let alt = tag.firstMatch(of: /\salt="([^"]+)"/).map { m in
-                escape(String(m.1).replacingOccurrences(of: "&quot;", with: "\"").replacingOccurrences(of: "&amp;", with: "&"))
+            // Like imageMissing() in render.js; the whole tag goes, and the text is masked again.
+            let alt = attrs["alt"].flatMap { $0.isEmpty ? nil : $0 }.map {
+                escape($0.replacingOccurrences(of: "&quot;", with: "\"").replacingOccurrences(of: "&amp;", with: "&"))
             }
             let name = escape(URL(string: src)?.lastPathComponent ?? "")
             return "<span class=\"folio-placeholder\">\(escape(missing)): \(alt.map { "\($0) (\(name))" } ?? name)</span>"

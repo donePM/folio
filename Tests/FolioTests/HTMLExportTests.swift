@@ -64,6 +64,17 @@ import Testing
         #expect(html.contains("&lt;img src=x onerror=alert(1) "))
     }
 
+    @Test func placeholderAltWithClosingBracketDropsWholeTag() {
+        let html = Self.export(body: "<img src=\"folio://doc/Users/a/x.png\" alt=\"a><script>alert(1)</script>\"><p>after</p>")
+        #expect(!html.contains("<script"))
+        #expect(html.contains("&lt;script&gt;alert(1)&lt;/script&gt; (x.png)</span><p>after</p>"))
+    }
+
+    @Test func srcInsideAltIsIgnored() {
+        let html = Self.export(body: "<img alt=\"> src=&quot;folio://x\" src=\"folio://doc/Users/a/b%20c.png\">")
+        #expect(html.contains("src=\"data:image/png;base64,AQID\""))
+    }
+
     @Test func missingFontKeepsURL() {
         let css = HTMLExport.inlineFonts("src:url(fonts/X.woff2) format(\"woff2\")", font: { _ in nil })
         #expect(css == "src:url(fonts/X.woff2) format(\"woff2\")")
