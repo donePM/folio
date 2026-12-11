@@ -38,6 +38,9 @@ import Testing
         "<a href=\"data:text/html,<script>\">x</a>",
         "[x](javascript:alert(1))",
         "[x](JAVASCRIPT:alert(1))",
+        "<a href=\"javascript:\u{FF9E}=1,alert(1)\">x</a>",
+        "<a href=\"javascript:\u{0301}alert(1)\">x</a>",
+        "<a href=\"data:\u{0301}text/html,x\">x</a>",
     ])
     func removesDangerousURLs(md: String) {
         let out = html(md)

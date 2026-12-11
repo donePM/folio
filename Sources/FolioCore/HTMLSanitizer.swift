@@ -160,12 +160,13 @@ enum HTMLSanitizer {
         if a.name.hasPrefix("on") || a.name == "srcdoc" { return false }
         guard urlAttributes.contains(a.name), let value = a.value else { return true }
         let url = normalizedURL(value)
-        if a.name == "src", url.hasPrefix("data:image/") { return true }
-        return !["javascript:", "vbscript:", "data:"].contains { url.hasPrefix($0) }
+        // Bytes, not Characters: `:` + a combining mark is one grapheme, so hasPrefix would miss the scheme.
+        if a.name == "src", url.starts(with: "data:image/".utf8) { return true }
+        return !["javascript:", "vbscript:", "data:"].contains { url.starts(with: $0.utf8) }
     }
 
-    /// Decodes the entities a scheme can hide behind, drops control characters and spaces, lowercases.
-    static func normalizedURL(_ value: ArraySlice<UInt8>) -> String {
+    /// Decodes the entities a scheme can hide behind, drops control characters and spaces, lowercases ASCII.
+    static func normalizedURL(_ value: ArraySlice<UInt8>) -> [UInt8] {
         let c = Array(String(decoding: value, as: UTF8.self).unicodeScalars)
         var out = String.UnicodeScalarView()
         var i = 0
@@ -178,7 +179,9 @@ enum HTMLSanitizer {
                 i += 1
             }
         }
-        return String(String.UnicodeScalarView(out.filter { $0.value > 0x20 && $0.value != 0x7F })).lowercased()
+        return String(String.UnicodeScalarView(out.filter { $0.value > 0x20 && $0.value != 0x7F })).utf8.map {
+            $0 >= UInt8(ascii: "A") && $0 <= UInt8(ascii: "Z") ? $0 | 0x20 : $0
+        }
     }
 
     /// Numeric entities (`;` optional) and the named ones that matter in a scheme.
