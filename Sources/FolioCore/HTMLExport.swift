@@ -13,7 +13,7 @@ public enum HTMLExport {
             let text = inlineFonts(sheet.text, font: font)
             return "<style>\n" + (sheet.media.map { "@media \($0) {\n\(text)\n}" } ?? text) + "\n</style>"
         }
-        // Diagrams are always rendered light (folioPrepareExport), so their card stays light in a dark browser.
+        // Diagrams are always rendered light (folioPrepareExport), so their card stays light in a dark browser; error blocks keep the theme colors.
         return """
             <!doctype html>
             <html lang="\(escape(lang))">
@@ -22,7 +22,7 @@ public enum HTMLExport {
             <title>\(escape(title))</title>
             \(styles.joined(separator: "\n"))
             <style>
-            .mermaid { background: #fff; }
+            .mermaid:not(.folio-error) { background: #fff; }
             </style>
             </head>
             <body>

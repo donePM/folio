@@ -46,6 +46,12 @@ import Testing
         #expect(Self.export().contains("@media (prefers-color-scheme: dark) {\n.hljs{color:#fff}\n}"))
     }
 
+    @Test func lightCardOnlyForRenderedDiagrams() {
+        let html = Self.export()
+        #expect(html.contains(".mermaid:not(.folio-error) { background: #fff; }"))
+        #expect(!html.contains(".mermaid { background"))
+    }
+
     @Test func imagesInlined() {
         let html = Self.export(body: "<img src=\"folio://doc/Users/a/b%20c.png\" alt=\"Q\">")
         #expect(html.contains("<img src=\"data:image/png;base64,AQID\" alt=\"Q\">"))
