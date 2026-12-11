@@ -19,6 +19,7 @@
         <dict>
             <key>CFBundleTypeName</key><string>Markdown</string>
             <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>NSDocumentClass</key><string>MarkdownDocument</string>
             <key>LSHandlerRank</key><string>Default</string>
             <key>LSItemContentTypes</key>
             <array><string>net.daringfireball.markdown</string><string>com.donepm.folio.mdc</string></array>

@@ -1,0 +1,34 @@
+# Manuelle Tests v0 (Viewer-App)
+
+Vorbereitung: `make app`, dann `build/Folio.app` nach `/Applications` kopieren (für Finder und Spotlight). Testdatei: `Tests/Fixtures/viewer.md`.
+
+| Nr. | Anforderung | Schritte | Erwartet |
+|-----|-------------|----------|----------|
+| 1 | FR-1.2 Finder | Rechtsklick auf `viewer.md` → „Öffnen mit“ → Folio | Folio steht in der Liste; die Datei öffnet sich in einem neuen Fenster |
+| 2 | FR-1.2 Spotlight | ⌘-Leertaste, „Folio“ eingeben, starten, dann ⌘O und `viewer.md` wählen | Folio wird gefunden; beim Start erscheint kein leeres Fenster; die Datei öffnet sich |
+| 3 | FR-1.2 Terminal | `open -a build/Folio.app Tests/Fixtures/viewer.md` | Neues Fenster mit gerendertem Text |
+| 4 | FR-1.3 lokal / extern | Je eine .md auf dem internen Volume und auf einem USB-Laufwerk öffnen | Beide werden angezeigt, Bild `./img/a.png` inklusive |
+| 5 | FR-1.3 SMB / NFS | Freigabe einbinden (`⌘K` im Finder), .md mit Bild öffnen | Text und relatives Bild sichtbar |
+| 6 | FR-1.3 iCloud Drive | .md in iCloud Drive (auch eine ausgelagerte Datei mit Wolken-Symbol) öffnen | Datei wird geladen und angezeigt |
+| 7 | FR-1.3 Cryptomator | Tresor entsperren (FUSE / File Provider), .md öffnen | Wird angezeigt |
+| 8 | FR-1.4 ein Fenster | `viewer.md` zweimal öffnen (Finder und `open -a`) | Kein zweites Fenster; das vorhandene kommt nach vorn. Keine Tabs (Fenster → keine Tab-Befehle) |
+| 9 | FR-1.4 Wiederherstellung | Zwei Dateien offen, ⌘Q, Folio neu starten. Voraussetzung: Systemeinstellungen → Schreibtisch & Dock → „Fenster beim Beenden einer App schließen“ aus | Beide Fenster erscheinen wieder an ihrer Position |
+| 10 | FR-1.5 externe Änderung | Datei offen lassen, in einem anderen Editor ändern und sichern (auch mit `echo x >> datei.md`) | Fenster lädt still neu, ohne Dialog; Scrollposition bleibt (morphdom) |
+| 11 | FR-1.5 Netzlaufwerk | Wie 10, aber Datei auf SMB/NFS, Änderung von einem zweiten Rechner aus | Neuer Inhalt nach spätestens 5 s (Polling alle 2 s) |
+| 12 | FR-1.6 Kodierung | Datei mit UTF-8-BOM öffnen; Datei in Latin-1 (`printf '# Gr\xfc\xdfe' > l1.md`) öffnen | BOM-Datei normal; Latin-1-Datei zeigt nur den Hinweis „Diese Datei ist kein gültiges UTF-8 …“, kein Absturz |
+| 13 | FR-1.8 Startmodus | Datei öffnen | Fenster zeigt den gerenderten Viewer |
+| 14 | FR-1.17 Bilder | `viewer.md` öffnen, Abschnitt „Bilder“ | Rotes Quadrat sichtbar; „Bild nicht lesbar: Fehlt (fehlt.png)“; „Remote-Bild nicht geladen: Remote (https://example.com/bild.png)“ |
+| 15 | FR-1.17 absolut | In eine .md `![](/Users/<ich>/Pictures/x.png)` schreiben | Bild wird angezeigt |
+| 16 | FR-1.18 extern | Link „Externer Link“ klicken | Standardbrowser öffnet github.com, das Fenster bleibt unverändert |
+| 17 | FR-1.18 Markdown | `other.md` neben `viewer.md` anlegen, Link „Relative Markdown-Datei“ klicken | `other.md` öffnet sich in einem neuen Folio-Fenster; fehlt die Datei, kommt eine Fehlermeldung |
+| 18 | FR-1.18 Anker | „Zu den Formeln“ und „Zur zweiten Überschrift“ klicken | Scrollt zur ersten bzw. zweiten Überschrift „Formeln“; „Fehlender Anker“ tut nichts |
+| 19 | FR-1.20 Sidebar | `viewer.md` öffnen | Rechts „FRONTMATTER“ und „4 Einträge“; `title` als Text, `status` kursiv „leer“, `tags` „macos, swift, prd“, `owner` eingerückt mit Linie: „name: Robert“, „team: donePM“; Keys in Amber |
+| 20 | FR-1.20 ein/aus | Toolbar-Schalter oder Darstellung → „Sidebar ein/aus“ (⌃⌘S), dann Folio neu starten | Sidebar klappt ein/aus, der Schalter ist aktiv in Amber; der Zustand bleibt nach dem Neustart erhalten |
+| 21 | FR-1.20 ohne Frontmatter | Datei ohne `---`-Block öffnen | Sidebar ausgeblendet, Schalter und Menüpunkt deaktiviert |
+| 22 | FR-1.21 Fehler | Frontmatter `---\na: [1\n---` öffnen | Sidebar zeigt nur „Fehler im FrontMatter“ und „Zeile N“ (ab Dateianfang gezählt, auf die Fehlerstelle zeigend) |
+| 23 | NFR-1 Kaltstart | Instruments → Vorlage „Points of Interest“ + „App Launch“, Folio mit `viewer.md` starten | Vom Prozessstart bis zum Event `firstFrame` (Subsystem `com.donepm.folio`) ≤ 250 ms |
+| 24 | NFR-2 weiteres Fenster | Zweite Datei öffnen, Intervall `window` in Points of Interest ablesen | Intervall `window` ≤ 100 ms |
+| 25 | NFR-4 Scrollen | Lange Datei (z. B. `docs/prd-v0.md`) auf 120-Hz-Display schnell scrollen; Instruments „Animation Hitches“ | Keine sichtbaren Ruckler, keine Hitches |
+| 26 | NFR-5 Speicher | 100-KB-Datei ohne Mermaid öffnen; Aktivitätsanzeige: Folio + zugehöriger „WebContent“-Prozess | Zusammen ≤ 150 MB je Fenster |
+| 27 | NFR-7 offline | WLAN aus, `viewer.md` öffnen; Little Snitch o. Ä. oder Web Inspector (Netzwerk) | Alles rendert, keine Netzwerkanfrage aus der WebView |
+| 28 | NFR-8 VoiceOver | ⌘F5, durch Fenster navigieren | WebView heißt „Dokument“, Überschriften und Links sind ansteuerbar; Sidebar liest „title: Folio – Architektur“, „status: leer“ usw.; Schalter heißt „Sidebar“ |

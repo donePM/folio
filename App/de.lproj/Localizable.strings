@@ -1,1 +1,31 @@
 /* German strings for Folio. Keys are the English source text; entries arrive with the UI slices. */
+
+/* Menus */
+"About Folio" = "Über Folio";
+"Quit Folio" = "Folio beenden";
+"File" = "Ablage";
+"Open…" = "Öffnen …";
+"Close" = "Schließen";
+"Edit" = "Bearbeiten";
+"Copy" = "Kopieren";
+"Select All" = "Alles auswählen";
+"View" = "Darstellung";
+"Show/Hide Sidebar" = "Sidebar ein/aus";
+"Window" = "Fenster";
+"Minimize" = "Im Dock ablegen";
+"Zoom" = "Zoomen";
+
+/* Viewer */
+"Document" = "Dokument";
+"Sidebar" = "Sidebar";
+"This file is not valid UTF-8. Folio shows it once it is saved as UTF-8." = "Diese Datei ist kein gültiges UTF-8. Folio zeigt sie an, sobald sie als UTF-8 gespeichert ist.";
+"Image not readable" = "Bild nicht lesbar";
+"Remote image not loaded" = "Remote-Bild nicht geladen";
+
+/* Frontmatter sidebar */
+"Frontmatter" = "Frontmatter";
+"1 entry" = "1 Eintrag";
+"%lld entries" = "%lld Einträge";
+"empty" = "leer";
+"Error in frontmatter" = "Fehler im FrontMatter";
+"Line %lld" = "Zeile %lld";
