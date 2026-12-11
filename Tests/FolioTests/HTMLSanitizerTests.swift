@@ -80,4 +80,13 @@ import Testing
         #expect(!html("<p srcdoc=\"x\">a</p>").contains("srcdoc"))
         #expect(!html("<script/>alert(1)</script>").contains("alert"))
     }
+
+    @Test(.timeLimit(.minutes(1))) func unclosedTagsStayLinear() {
+        let start = ContinuousClock.now
+        let out = HTMLSanitizer.clean("<div>\n" + String(repeating: "<a x='", count: 200_000))
+        #expect(ContinuousClock.now - start < .seconds(5))
+        #expect(out.hasPrefix("<div>\n&lt;a x='") && !out.dropFirst(5).contains("<"))
+        let script = HTMLSanitizer.clean("<script>" + String(repeating: "</script x='", count: 200_000))
+        #expect(script.isEmpty)
+    }
 }

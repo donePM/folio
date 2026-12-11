@@ -37,7 +37,15 @@ enum HTMLSanitizer {
         while i < s.count {
             guard s[i] == UInt8(ascii: "<") else { out.append(s[i]); i += 1; continue }
             if let end = declarationEnd(s, i) { out += s[i..<end]; i = end; continue }
-            guard let tag = parseTag(s, i) else { out += Array("&lt;".utf8); i += 1; continue }
+            var eof = false
+            guard let tag = parseTag(s, i, eof: &eof) else {
+                // A tag cut off by the end of the input swallows the rest in a browser too; escaping it
+                // all at once keeps the pass linear (no rescan from every later `<`).
+                let rest = eof ? s[i...] : s[i...i]
+                for b in rest { if b == UInt8(ascii: "<") { out += Array("&lt;".utf8) } else { out.append(b) } }
+                i += rest.count
+                continue
+            }
             i = tag.end
             if droppedElements.contains(tag.name) {
                 let tagOnly = tag.isEnd || voidElements.contains(tag.name)
@@ -74,7 +82,8 @@ enum HTMLSanitizer {
     }
 
     /// Parses a start or end tag at `start` like the HTML tokenizer does; nil when it is not a well-formed tag.
-    static func parseTag(_ s: [UInt8], _ start: Int) -> Tag? {
+    /// `eof` is set when the tag runs into the end of the input (unclosed quote or no `>`).
+    static func parseTag(_ s: [UInt8], _ start: Int, eof: inout Bool) -> Tag? {
         var i = start + 1
         let isEnd = i < s.count && s[i] == UInt8(ascii: "/")
         if isEnd { i += 1 }
@@ -92,7 +101,7 @@ enum HTMLSanitizer {
                 selfClosing = s[i] == UInt8(ascii: "/")
                 i += 1
             }
-            guard i < s.count else { return nil }
+            guard i < s.count else { eof = true; return nil }
             if s[i] == UInt8(ascii: ">") { break }
             selfClosing = false
             let a = i
@@ -108,9 +117,9 @@ enum HTMLSanitizer {
             if j < s.count, s[j] == UInt8(ascii: "=") {
                 j += 1
                 while j < s.count, isSpace(s[j]) { j += 1 }
-                guard j < s.count else { return nil }
+                guard j < s.count else { eof = true; return nil }
                 if s[j] == UInt8(ascii: "\"") || s[j] == UInt8(ascii: "'") {
-                    guard let close = s[(j + 1)...].firstIndex(of: s[j]) else { return nil }
+                    guard let close = s[(j + 1)...].firstIndex(of: s[j]) else { eof = true; return nil }
                     value = s[(j + 1)..<close]
                     i = close + 1
                 } else {
@@ -133,9 +142,10 @@ enum HTMLSanitizer {
         while k + needle.count <= s.count {
             let after = k + needle.count
             if lower(s[k..<after]) == "</\(name)",
-               after == s.count || isSpace(s[after]) || s[after] == UInt8(ascii: "/") || s[after] == UInt8(ascii: ">"),
-               let tag = parseTag(s, k) {
-                return tag.end
+               after == s.count || isSpace(s[after]) || s[after] == UInt8(ascii: "/") || s[after] == UInt8(ascii: ">") {
+                var eof = false
+                if let tag = parseTag(s, k, eof: &eof) { return tag.end }
+                if eof { return s.count }
             }
             k += 1
         }
