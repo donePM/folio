@@ -34,7 +34,7 @@ import FolioCore
     }
 
     override func makeWindowControllers() {
-        addWindowController(DocumentWindowController())
+        addWindowController(AppDelegate.takeEmptyWindow() ?? DocumentWindowController())
         // FR-1.5: NSFilePresenter misses changes on SMB, NFS and FUSE; polling finds them within 2 s.
         poll = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.reloadIfChanged() }

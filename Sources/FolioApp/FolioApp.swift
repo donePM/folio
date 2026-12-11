@@ -52,7 +52,21 @@ import FolioCore
         }
     }
 
-    func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { false }
+    /// Launch or Dock click without a file: an empty viewer window, Cmd+O fills it (no untitled document, v0 is read only).
+    private static var emptyWindow: DocumentWindowController?
+
+    func applicationOpenUntitledFile(_ sender: NSApplication) -> Bool {
+        if Self.emptyWindow?.window?.isVisible != true { Self.emptyWindow = DocumentWindowController() }
+        Self.emptyWindow?.window?.title = "Folio"
+        Self.emptyWindow?.showWindow(nil)
+        return true
+    }
+
+    /// The empty window, if still open; the next opened document takes it over.
+    static func takeEmptyWindow() -> DocumentWindowController? {
+        defer { emptyWindow = nil }
+        return emptyWindow?.window?.isVisible == true ? emptyWindow : nil
+    }
 }
 
 @MainActor private func mainMenu() -> NSMenu {
