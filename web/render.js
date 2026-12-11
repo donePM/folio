@@ -71,7 +71,7 @@ function fillMermaid(block, result) {
   block.removeAttribute("aria-busy");
   block.className = result.error ? "mermaid folio-error" : "mermaid";
   if (result.error) block.textContent = `${result.error}\n\n${block.dataset.source}`;
-  else block.innerHTML = result.svg;
+  else block.replaceChildren(result.svg.cloneNode(true)); // nodes, not a string: no second parse
 }
 
 async function renderMermaid(block) {
@@ -123,7 +123,9 @@ dark.addEventListener("change", () => {
 // --- Preparation of the parsed HTML ---
 // Raw HTML may contain elements that navigate, load or run something; they never reach #doc.
 // SVG animation elements can set href to javascript: at run time, so they go too.
-const ACTIVE = "base, meta, link, script, iframe, frame, frameset, object, embed, form, noscript, template, animate, set";
+const ACTIVE = "base, meta, link, script, iframe, frame, frameset, object, embed, form, noscript, template, animate, set, "
+  // Raw-text elements serialize their text unescaped; inside <svg>/<math> that text becomes markup when parsed again.
+  + "xmp, noembed, noframes, plaintext, svg title, svg textarea, math title, math textarea";
 const URL_ATTRS = new Set(["href", "xlink:href", "src", "action", "formaction", "poster", "background", "cite", "ping", "data"]);
 
 // Allowlist: http(s), mailto and scheme-less (relative or #anchor) URLs. Browsers drop control chars and spaces
@@ -145,7 +147,7 @@ function localUrl(value) {
 // CSS (style attributes, SVG presentation attributes, <style>) can load remote resources; escapes could hide them.
 // Local references like url(#arrowhead) stay, every other url() becomes none. Returns null for CSS that must go.
 function cleanCss(value) {
-  if (/\\|@import|image-set|image\s*\(|src\s*\(/i.test(value)) return null;
+  if (/\\|<|@import|image-set|image\s*\(|src\s*\(/i.test(value)) return null; // "<": "</style><img onerror>"
   return value.replace(/url\s*\(\s*(?![\s'"]*#)[^)]*\)/gi, "none");
 }
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -162,7 +164,8 @@ function sanitize(root, fromMermaid = false) {
     for (const { name, value } of [...el.attributes]) {
       const n = name.toLowerCase();
       const link = n === "href" && (el.localName === "a" || el.localName === "area");
-      const imgSrc = !fromMermaid && n === "src" && el.localName === "img"; // prepare() checks it after resolving
+      // prepare() checks it after resolving; the export pass keeps the data: images prepare() allowed.
+      const imgSrc = n === "src" && el.localName === "img" && (!fromMermaid || /^data:image\//i.test(value));
       const bad = n.startsWith("on") || n === "srcset"
         || (URL_ATTRS.has(n) && !imgSrc && !(link ? safeUrl(value) : localUrl(value)));
       // Any SVG attribute may be a presentation attribute (fill, filter, cursor, marker-end, …) parsed as CSS.
@@ -174,11 +177,12 @@ function sanitize(root, fromMermaid = false) {
 }
 
 // Mermaid output goes through the same filter: %%{init}%% directives (themeCSS, fontFamily) can inject CSS.
+// Returns the sanitized fragment itself; serializing and parsing again could turn text into markup (mXSS).
 function cleanSvg(svg) {
   const template = document.createElement("template");
   template.innerHTML = svg;
   sanitize(template.content, true);
-  return template.innerHTML;
+  return template.content;
 }
 
 async function prepare(root) {
@@ -336,6 +340,19 @@ async function folioPrepareExport() {
   })));
 }
 
-const folioExportBody = () => doc.innerHTML;
+// The export parses this string again without the CSP: parse and sanitize it here first, until a further
+// serialize/parse round changes nothing, so what the export parses is exactly what was checked.
+function folioExportBody() {
+  let html = doc.innerHTML;
+  for (let i = 0; i < 3; i++) {
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    sanitize(template.content, true); // true: keep Mermaid's cleaned <style>, check image URLs too
+    const next = template.innerHTML;
+    if (next === html) return html;
+    html = next;
+  }
+  throw new Error("export body does not settle after sanitizing");
+}
 
 post("ready");
