@@ -21,7 +21,8 @@ for (points, scale) in sizes {
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px, bitsPerSample: 8, samplesPerPixel: 4,
                                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
     NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+    guard let ctx = NSGraphicsContext(bitmapImageRep: rep) else { fatalError("cannot draw \(px) px") }
+    NSGraphicsContext.current = ctx
     // macOS grid: 824/1024 body with ~185/1024 corner radius; without a .icon the system adds no mask itself.
     let s = CGFloat(px) / 1024, body = NSRect(x: 100 * s, y: 100 * s, width: 824 * s, height: 824 * s)
     NSBezierPath(roundedRect: body, xRadius: 185 * s, yRadius: 185 * s).addClip()

@@ -4,15 +4,21 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 res=${1:?usage: scripts/icon.sh <Resources>}
 mkdir -p "$res"
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/folio-icon.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+target=$(plutil -extract LSMinimumSystemVersion raw App/Info.plist)
 
-if actool=$(xcrun --find actool 2>/dev/null); then
-    "$actool" --compile "$res" --app-icon Folio --include-all-app-icons --platform macosx \
-        --minimum-deployment-target 26.0 --output-partial-info-plist "${TMPDIR:-/tmp}/folio-icon.plist" design/Folio.icon >/dev/null
+# actool can report errors on stdout with exit 0: only a written Assets.car counts.
+if actool=$(xcrun --find actool 2>/dev/null) \
+    && "$actool" --compile "$res" --app-icon Folio --include-all-app-icons --platform macosx \
+        --minimum-deployment-target "$target" --output-partial-info-plist "$tmp/partial.plist" \
+        design/Folio.icon >"$tmp/actool.log" 2>&1 \
+    && test -s "$res/Assets.car"; then
     echo "icon: Assets.car (actool)"
 else
+    [ -n "${actool:-}" ] && { echo "icon: actool rejected design/Folio.icon, using fallback:"; cat "$tmp/actool.log"; } >&2
     # shortcut: Fallback ohne Glas-Effekt und Varianten, ersetzen, sobald actool (Xcode) im Build verfügbar ist
-    tmp=$(mktemp -d "${TMPDIR:-/tmp}/folio-icon.XXXXXX")
-    trap 'rm -rf "$tmp"' EXIT
     swift -module-cache-path "$tmp/cache" scripts/render-icon.swift design/Folio.icon/Assets "$res/Folio.icns"
+    test -s "$res/Folio.icns" || { echo "icon: no Assets.car and no Folio.icns written" >&2; exit 1; }
     echo "icon: Folio.icns (fallback, no actool)"
 fi
