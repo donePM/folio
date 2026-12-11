@@ -1,0 +1,80 @@
+import Yams
+
+/// YAML frontmatter (FR-1.6), as the model for the frontmatter view (FR-1.20, FR-1.21).
+public enum Frontmatter: Equatable, Sendable {
+    case entries([Entry])
+    /// Unparseable YAML or a root that is not a map; `line` counts from the start of the file.
+    case error(line: Int?)
+
+    public struct Entry: Equatable, Sendable {
+        public let key: String
+        public let value: Value
+    }
+
+    public indirect enum Value: Equatable, Sendable {
+        case text(String)
+        case empty
+        case list([String])
+        case map([Entry])
+        /// Anything nested deeper than the first map level, serialized back to YAML.
+        case yaml(String)
+    }
+
+    /// Splits off a frontmatter block: first line exactly `---`, ends at the next line `---` or `...`.
+    /// `lines` is the number of lines the block takes, closing line included (0 without frontmatter).
+    public static func split(_ text: String) -> (yaml: String?, body: String, lines: Int) {
+        // `\r\n` is one Character, so isNewline also covers CRLF (and a lone CR, as in CommonMark).
+        var lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        guard lines.count > 1, lines[0] == "---",
+              let end = (1..<lines.count).first(where: { lines[$0] == "---" || lines[$0] == "..." })
+        else { return (nil, text, 0) }
+        let yaml = lines[1..<end].joined(separator: "\n")
+        lines.removeFirst(end + 1)
+        return (yaml, lines.joined(separator: "\n"), end + 1)
+    }
+
+    /// Parses the YAML of `split`; the error line is shifted by one for the opening `---`.
+    public static func parse(_ yaml: String) -> Frontmatter {
+        do {
+            guard let root = try Yams.compose(yaml: yaml) else { return .entries([]) }
+            guard case let .mapping(map) = root else { return .error(line: root.mark.map { $0.line + 1 }) }
+            var budget = maxNodes
+            guard fits(root, &budget) else { return .error(line: nil) }
+            return .entries(map.map { Entry(key: text($0.key), value: value($0.value, nested: false)) })
+        } catch let YamlError.scanner(_, _, mark, _), let YamlError.parser(_, _, mark, _),
+                let YamlError.composer(_, _, mark, _) {
+            return .error(line: mark.line + 1)
+        } catch {
+            return .error(line: nil)
+        }
+    }
+
+    /// Aliases are expanded on serialize, so an anchor bomb would grow exponentially; cap the tree size.
+    static let maxNodes = 10_000
+
+    static func fits(_ node: Node, _ budget: inout Int) -> Bool {
+        budget -= 1
+        if budget < 0 { return false }
+        switch node {
+        case let .mapping(m): return m.allSatisfy { fits($0.key, &budget) && fits($0.value, &budget) }
+        case let .sequence(s): return s.allSatisfy { fits($0, &budget) }
+        case .scalar, .alias: return true
+        }
+    }
+
+    static func value(_ node: Node, nested: Bool) -> Value {
+        switch node {
+        case let .scalar(s): return node.null == nil ? .text(s.string) : .empty
+        case let .sequence(seq) where seq.allSatisfy({ $0.scalar != nil }):
+            return .list(seq.map { text($0) })
+        case let .mapping(map) where !nested:
+            return .map(map.map { Entry(key: text($0.key), value: value($0.value, nested: true)) })
+        default:
+            return .yaml((try? Yams.serialize(node: node)) ?? "")
+        }
+    }
+
+    static func text(_ node: Node) -> String {
+        node.scalar?.string ?? ((try? Yams.serialize(node: node)) ?? "")
+    }
+}
