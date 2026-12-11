@@ -105,6 +105,27 @@ final class ViewerController: NSViewController, WKNavigationDelegate {
         }
     }
 
+    // MARK: Export (FR-1.23, FR-1.24)
+
+    /// Light diagrams and loaded images; call endExport() afterwards.
+    func prepareExport() async throws {
+        _ = try await web.callAsyncJavaScript("await folioPrepareExport()", contentWorld: .page)
+    }
+
+    func endExport() { call("folioEndExport()") }
+
+    func exportBody() async throws -> String {
+        try await prepareExport()
+        defer { endExport() }
+        return try await web.callAsyncJavaScript("return folioExportBody()", contentWorld: .page) as? String ?? ""
+    }
+
+    func printOperation(_ info: NSPrintInfo) -> NSPrintOperation {
+        let operation = web.printOperation(with: info)
+        operation.view?.frame = web.bounds // WebKit paginates only with a non-empty frame (spike S6)
+        return operation
+    }
+
     private func escape(_ s: String) -> String {
         s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;")

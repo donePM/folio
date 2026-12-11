@@ -88,7 +88,8 @@ import FolioCore
         menu(String(localized: "File"), [
             item(String(localized: "Open…"), #selector(NSDocumentController.openDocument(_:)), "o"),
             item(String(localized: "Close"), #selector(NSWindow.performClose(_:)), "w"),
-        ]),
+            .separator(),
+        ] + DocumentWindowController.exportItems()),
         menu(String(localized: "Edit"), [
             item(String(localized: "Copy"), #selector(NSText.copy(_:)), "c"),
             item(String(localized: "Select All"), #selector(NSText.selectAll(_:)), "a"),

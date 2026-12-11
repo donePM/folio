@@ -8,6 +8,7 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
     private static let sidebarItem = NSToolbarItem.Identifier("sidebar")
     private static let searchItem = NSToolbarItem.Identifier("search")
     private static let matchesItem = NSToolbarItem.Identifier("matches")
+    private static let shareItem = NSToolbarItem.Identifier("share")
 
     private let viewer = ViewerPool.take()
     private let model = SidebarModel()
@@ -103,6 +104,31 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
         toggle.contentTintColor = show ? .folioAccent : nil
     }
 
+    // MARK: Export (FR-1.23, FR-1.24)
+
+    static func exportItems() -> [NSMenuItem] {
+        let html = NSMenuItem(title: String(localized: "Export as HTML…"), action: #selector(exportHTML(_:)), keyEquivalent: "e")
+        html.keyEquivalentModifierMask = [.command, .shift]
+        return [html,
+                NSMenuItem(title: String(localized: "Export as PDF…"), action: #selector(exportPDF(_:)), keyEquivalent: ""),
+                NSMenuItem(title: String(localized: "Print…"), action: #selector(printDocument(_:)), keyEquivalent: "p")]
+    }
+
+    @objc func exportHTML(_ sender: Any?) {
+        guard let doc = document as? MarkdownDocument, let url = doc.fileURL, let window else { return }
+        Task { await Export.html(viewer, title: doc.displayName, source: url, window: window) }
+    }
+
+    @objc func exportPDF(_ sender: Any?) {
+        guard let url = (document as? MarkdownDocument)?.fileURL, let window else { return }
+        Task { await Export.pdf(viewer, source: url, window: window) }
+    }
+
+    @objc func printDocument(_ sender: Any?) {
+        guard let window else { return }
+        Task { await Export.print(viewer, window: window) }
+    }
+
     // MARK: Search (FR-1.11)
 
     @objc func showFind(_ sender: Any?) { search.beginSearchInteraction() }
@@ -169,7 +195,7 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.flexibleSpace, Self.matchesItem, Self.searchItem, Self.sidebarItem]
+        [.flexibleSpace, Self.matchesItem, Self.searchItem, Self.shareItem, Self.sidebarItem]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -179,6 +205,17 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier,
                  willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
         if id == Self.searchItem { return search }
+        if id == Self.shareItem {
+            let item = NSMenuToolbarItem(itemIdentifier: id)
+            item.image = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: String(localized: "Export"))
+            item.label = String(localized: "Export")
+            item.toolTip = String(localized: "Export")
+            item.showsIndicator = false
+            item.menu = NSMenu()
+            // Target nil: the items go up the responder chain to this window's controller.
+            item.menu.items = Self.exportItems().map { $0.keyEquivalent = ""; return $0 }
+            return item
+        }
         let item = NSToolbarItem(itemIdentifier: id)
         switch id {
         case Self.sidebarItem:
