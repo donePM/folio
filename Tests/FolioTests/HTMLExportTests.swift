@@ -58,6 +58,12 @@ import Testing
         #expect(!html.contains("/Users/"))
     }
 
+    @Test func placeholderAltMasksMarkup() {
+        let html = Self.export(body: "<img src=\"folio://doc/Users/a/x.png\" alt=\"<img src=x onerror=alert(1) \">")
+        #expect(!html.contains("<img"))
+        #expect(html.contains("&lt;img src=x onerror=alert(1) "))
+    }
+
     @Test func missingFontKeepsURL() {
         let css = HTMLExport.inlineFonts("src:url(fonts/X.woff2) format(\"woff2\")", font: { _ in nil })
         #expect(css == "src:url(fonts/X.woff2) format(\"woff2\")")

@@ -50,8 +50,10 @@ public enum HTMLExport {
                 let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
                 return tag.replacingOccurrences(of: "src=\"\(match.1)\"", with: "src=\"data:\(mime);base64,\(data.base64EncodedString())\"")
             }
-            // Like imageMissing() in render.js; the alt text is already escaped in the tag.
-            let alt = tag.firstMatch(of: /\salt="([^"]+)"/).map { String($0.1) }
+            // Like imageMissing() in render.js; WebKit escapes only & and " in attributes, so unescape and mask again.
+            let alt = tag.firstMatch(of: /\salt="([^"]+)"/).map { m in
+                escape(String(m.1).replacingOccurrences(of: "&quot;", with: "\"").replacingOccurrences(of: "&amp;", with: "&"))
+            }
             let name = escape(URL(string: src)?.lastPathComponent ?? "")
             return "<span class=\"folio-placeholder\">\(escape(missing)): \(alt.map { "\($0) (\(name))" } ?? name)</span>"
         }
