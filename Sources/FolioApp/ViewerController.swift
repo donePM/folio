@@ -93,7 +93,8 @@ final class ViewerController: NSViewController, WKNavigationDelegate {
 
     /// Light diagrams and loaded images; call endExport() afterwards.
     func prepareExport() async throws {
-        _ = try await web.callAsyncJavaScript("await folioPrepareExport()", contentWorld: .page)
+        // return null: on macOS 26 an undefined result fails as "A JavaScript exception occurred" (as in Quick Look).
+        _ = try await web.callAsyncJavaScript("await folioPrepareExport(); return null", contentWorld: .page)
     }
 
     func endExport() { call("folioEndExport()") }
