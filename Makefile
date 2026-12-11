@@ -1,9 +1,12 @@
 SWIFT_FLAGS ?= --disable-sandbox
 
-.PHONY: app run test vendor clean
+.PHONY: app run icon test vendor clean
 
 app:
 	scripts/bundle.sh $(SWIFT_FLAGS)
+
+icon: # only the icon, for a quick look: build/icon/
+	scripts/icon.sh build/icon
 
 vendor:
 	scripts/vendor.sh

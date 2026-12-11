@@ -25,8 +25,8 @@
       <stop offset="100%" stop-color="#272D3A"/>
     </linearGradient>
 
-    <!-- Rust Amber/Copper Accent Gradient -->
-    <linearGradient id="rustAccent" x1="310" y1="220" x2="380" y2="360" gradientUnits="userSpaceOnUse">
+    <!-- Amber Accent Gradient -->
+    <linearGradient id="accent" x1="310" y1="220" x2="380" y2="360" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#FBBF24"/>
       <stop offset="50%" stop-color="#F59E0B"/>
       <stop offset="100%" stop-color="#EA580C"/>
@@ -60,6 +60,6 @@
   <!-- Bold Markdown 'M' Monogram -->
   <path d="M150 346V224L212 290L274 224V346" stroke="#F8FAFC" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
 
-  <!-- Rust Copper Downward Arrow / Execution Mark -->
-  <path d="M342 224V340M342 340L306 304M342 340L378 304" stroke="url(#rustAccent)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Amber Accent Downward Arrow -->
+  <path d="M342 224V340M342 340L306 304M342 340L378 304" stroke="url(#accent)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

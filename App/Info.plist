@@ -13,6 +13,8 @@
     <key>LSMinimumSystemVersion</key><string>27.0</string>
     <key>LSArchitecturePriority</key><array><string>arm64</string></array>
     <key>NSHighResolutionCapable</key><true/>
+    <key>CFBundleIconName</key><string>Folio</string>
+    <key>CFBundleIconFile</key><string>Folio</string>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>CFBundleDocumentTypes</key>
     <array>
@@ -21,6 +23,7 @@
             <key>CFBundleTypeRole</key><string>Viewer</string>
             <key>NSDocumentClass</key><string>MarkdownDocument</string>
             <key>LSHandlerRank</key><string>Default</string>
+            <key>CFBundleTypeIconSystemGenerated</key><integer>1</integer>
             <key>LSItemContentTypes</key>
             <array><string>net.daringfireball.markdown</string><string>com.donepm.folio.mdc</string></array>
         </dict>

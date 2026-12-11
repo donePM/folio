@@ -16,6 +16,7 @@ cp "$bin/Folio" "$app/Contents/MacOS/"
 cp App/Info.plist "$app/Contents/"
 cp -R App/*.lproj "$app/Contents/Resources/"
 cp -R web "$app/Contents/Resources/"
+scripts/icon.sh "$app/Contents/Resources"
 # Quick Look extension: SwiftPM builds it as the executable FolioQuickLook (entry _NSExtensionMain, see Package.swift).
 mkdir -p "$appex/Contents/MacOS" "$appex/Contents/Resources"
 cp "$bin/FolioQuickLook" "$appex/Contents/MacOS/"
