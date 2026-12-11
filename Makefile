@@ -9,6 +9,8 @@ vendor:
 	scripts/vendor.sh
 
 run: app
+	pluginkit -a build/Folio.app/Contents/PlugIns/FolioQuickLook.appex || echo "warning: pluginkit -a failed" >&2
+	qlmanage -r >/dev/null || echo "warning: qlmanage -r failed" >&2
 	open build/Folio.app
 
 test: vendor # the render template test loads web/vendor/
