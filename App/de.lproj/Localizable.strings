@@ -14,6 +14,13 @@
 "Window" = "Fenster";
 "Minimize" = "Im Dock ablegen";
 "Zoom" = "Zoomen";
+"Settings…" = "Einstellungen …";
+"Find…" = "Suchen …";
+"Find Next" = "Weitersuchen";
+"Find Previous" = "Rückwärts suchen";
+"Zoom In" = "Vergrößern";
+"Zoom Out" = "Verkleinern";
+"Actual Size" = "Originalgröße";
 
 /* Viewer */
 "Document" = "Dokument";
@@ -30,3 +37,17 @@
 "empty" = "leer";
 "Error in frontmatter" = "Fehler im FrontMatter";
 "Line %lld" = "Zeile %lld";
+
+/* Search (FR-1.11) */
+"Search" = "Suchen";
+"No matches" = "Keine Treffer";
+"Matches" = "Treffer";
+"%lld of %lld" = "%1$lld von %2$lld";
+
+/* Settings (FR-1.12, FR-1.22) */
+"Settings" = "Einstellungen";
+"Theme" = "Erscheinungsbild";
+"System" = "System";
+"Light" = "Hell";
+"Dark" = "Dunkel";
+"Font size: %lld pt" = "Schriftgröße: %lld pt";

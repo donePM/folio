@@ -3,14 +3,18 @@ import FolioCore
 import SwiftUI
 
 /// One window per file (FR-1.4): viewer left, frontmatter sidebar right (FR-1.20).
-final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSMenuItemValidation {
+final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSMenuItemValidation, NSSearchFieldDelegate {
     private static let sidebarKey = "sidebarVisible"
     private static let sidebarItem = NSToolbarItem.Identifier("sidebar")
+    private static let searchItem = NSToolbarItem.Identifier("search")
+    private static let matchesItem = NSToolbarItem.Identifier("matches")
 
     private let viewer = ViewerPool.take()
     private let model = SidebarModel()
     private let inspector: NSSplitViewItem
     private let toggle = NSButton()
+    private let search = NSSearchToolbarItem(itemIdentifier: searchItem)
+    private let matches = NSTextField(labelWithString: "") // visible "3 of 12" next to the search field
 
     private var sidebarVisible: Bool {
         get { UserDefaults.standard.object(forKey: Self.sidebarKey) as? Bool ?? true }
@@ -45,6 +49,13 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
         toggle.target = self
         toggle.action = #selector(toggleFrontmatter(_:))
         toggle.toolTip = String(localized: "Show/Hide Sidebar")
+        search.searchField.delegate = self
+        search.searchField.target = self
+        search.searchField.action = #selector(searchChanged(_:))
+        search.searchField.placeholderString = String(localized: "Search")
+        search.label = String(localized: "Search")
+        matches.textColor = .secondaryLabelColor
+        matches.setAccessibilityElement(false) // VoiceOver gets the announcement instead
         let toolbar = NSToolbar(identifier: "viewer")
         toolbar.delegate = self
         toolbar.displayMode = .iconOnly
@@ -62,6 +73,7 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
         guard let doc = document as? MarkdownDocument, let url = doc.fileURL else { return }
         showAvailability()
         viewer.show(doc.rendered, fileURL: url)
+        showMatches(nil) // the render removes the highlights
         model.frontmatter = doc.rendered.frontmatter
         applySidebar(animated: false)
     }
@@ -91,6 +103,65 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
         toggle.contentTintColor = show ? .folioAccent : nil
     }
 
+    // MARK: Search (FR-1.11)
+
+    @objc func showFind(_ sender: Any?) { search.beginSearchInteraction() }
+    @objc func findNextMatch(_ sender: Any?) { step(backwards: false) }
+    @objc func findPreviousMatch(_ sender: Any?) { step(backwards: true) }
+
+    /// Incremental while typing: visible count and a quiet announcement, no beep.
+    @objc private func searchChanged(_ field: NSSearchField) {
+        guard !field.stringValue.isEmpty else { return resetFind() }
+        viewer.find(field.stringValue) { [weak self] in self?.announce(count: $0, index: $1, explicit: false) }
+    }
+
+    private func resetFind() {
+        showMatches(nil)
+        viewer.clearFind()
+    }
+
+    private func showMatches(_ text: String?) {
+        matches.stringValue = text ?? ""
+        search.searchField.toolTip = text
+    }
+
+    private func step(backwards: Bool) {
+        let query = search.searchField.stringValue
+        guard !query.isEmpty else { return showFind(nil) }
+        viewer.findNext(backwards: backwards) { [weak self] count, index in
+            guard let self else { return }
+            // No highlights yet (e.g. after a reload cleared them): search again.
+            guard count == 0 else { return announce(count: count, index: index, explicit: true) }
+            viewer.find(query) { [weak self] in self?.announce(count: $0, index: $1, explicit: true) }
+        }
+    }
+
+    /// "3 of 12" visible and as VoiceOver announcement; like Safari, only Return/Cmd+G beeps on no match.
+    private func announce(count: Int, index: Int, explicit: Bool) {
+        let text = count == 0 ? String(localized: "No matches") : String(localized: "\(index + 1) of \(count)")
+        showMatches(text)
+        if count == 0 && explicit { NSSound.beep() }
+        guard let window else { return }
+        let priority: NSAccessibilityPriorityLevel = explicit ? .high : .medium // medium does not cut off the typing echo
+        NSAccessibility.post(element: window, notification: .announcementRequested,
+                             userInfo: [.announcement: text, .priority: priority.rawValue])
+    }
+
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        switch selector {
+        case #selector(NSResponder.insertNewline(_:)):
+            step(backwards: NSApp.currentEvent?.modifierFlags.contains(.shift) == true)
+        case #selector(NSResponder.cancelOperation(_:)):
+            search.searchField.stringValue = ""
+            resetFind()
+            search.endSearchInteraction()
+            window?.makeFirstResponder(viewer.view) // keyboard scrolling works right away
+        default:
+            return false
+        }
+        return true
+    }
+
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         guard item.action == #selector(toggleFrontmatter(_:)) else { return true }
         item.state = hasFrontmatter && sidebarVisible ? .on : .off
@@ -98,7 +169,7 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.flexibleSpace, Self.sidebarItem]
+        [.flexibleSpace, Self.matchesItem, Self.searchItem, Self.sidebarItem]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -107,10 +178,18 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
 
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier,
                  willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
-        guard id == Self.sidebarItem else { return nil }
+        if id == Self.searchItem { return search }
         let item = NSToolbarItem(itemIdentifier: id)
-        item.view = toggle
-        item.label = String(localized: "Sidebar")
+        switch id {
+        case Self.sidebarItem:
+            item.view = toggle
+            item.label = String(localized: "Sidebar")
+        case Self.matchesItem:
+            item.view = matches
+            item.label = String(localized: "Matches")
+        default:
+            return nil
+        }
         return item
     }
 }
