@@ -247,7 +247,9 @@ Version v1 ist schon spezifiziert und in ./prd-v1.md zu finden. Die weiteren Ver
 
 ## App-Icon
 
-Das App-Icon zeigt ein Dokumentblatt mit Eselsohr, Frontmatter-Balken und dem Markdown-Zeichen „M↓“ mit Amber-Akzent; es wird als Icon-Composer-Datei (`.icon`) geliefert.
+Das App-Icon zeigt ein Dokumentblatt mit Eselsohr, Frontmatter-Balken und dem Markdown-Zeichen „M↓“ mit Amber-Akzent; es wird als Icon-Composer-Datei (`.icon`) geliefert. Zu finden in ./../design/icon.svg
+
+![](../design/icon.svg)
 
 **FR-1.25 App-Icon.**
 
