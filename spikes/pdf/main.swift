@@ -113,8 +113,8 @@ func splitGroups(_ groups: [String: [String]], _ found: [String: Set<Int>]) -> [
     exit(split.isEmpty && missing.isEmpty ? 0 : 2)
 }
 
-// Self-check of the split logic without WebKit.
-assert(splitGroups(["a": ["x", "y"], "b": ["z"]], ["x": [0], "y": [1], "z": [2, 2]]) == ["a": [0, 1]])
+// Self-check of the split logic without WebKit; precondition, since -O (see S0-6.md) drops assert.
+precondition(splitGroups(["a": ["x", "y"], "b": ["z"]], ["x": [0], "y": [1], "z": [2, 2]]) == ["a": [0, 1]])
 
 let app = NSApplication.shared
 app.setActivationPolicy(.prohibited)
