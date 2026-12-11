@@ -1,15 +1,15 @@
-# PRD Folio v1.1
+# PRD Folio (Nr. 1)
 
-Dec 10, 2026 · @Robert Kummer
+Dieses PRD beschreibt Version 0.
 
 ## Produkt und Status
 
-Folio ist eine native macOS-App unter der Dachmarke donePM zum schnellen Betrachten und Bearbeiten von Markdown-Dateien (CommonMark + GFM), mit LaTeX- und Mermaid-Blöcken, Quick-Look-Vorschau und einem eigenen Fenster pro Datei. Version 1.1 dieses PRD ist umsetzbar für Phase 0 (Spikes) und v1; v2 und v3 sind nur Ausblick.
+Folio ist eine native macOS-App unter der Dachmarke donePM zum schnellen Betrachten und Bearbeiten von Markdown-Dateien (CommonMark + GFM), mit LaTeX- und Mermaid-Blöcken, Quick-Look-Vorschau und einem eigenen Fenster pro Datei. Version 0.* dieses PRD ist umsetzbar für Phase 0 (Spikes).
 
 | Eigenschaft | Festlegung |
 | --- | --- |
 | Plattform | macOS 27 und neuer, nur Apple Silicon (arm64) |
-| Sprache | Swift, kein Rust-Kern |
+| Sprache | Swift |
 | Komponenten | Folio.app, FolioQuickLook.appex, Swift-Package FolioCore |
 | Dateitypen | .md, .markdown, .mdc |
 | Verteilung | Homebrew-Cask im Tap `donePM/homebrew-tap`, Repo `donePM/folio`; ab erstem öffentlichem Release signiert und notarisiert (Developer ID) |
@@ -17,13 +17,14 @@ Folio ist eine native macOS-App unter der Dachmarke donePM zum schnellen Betrach
 
 ### Vision
 
-Nutzer sehen Markdown im Finder per Leertaste sofort gerendert, öffnen es per „Öffnen mit“ in einem eigenen Fenster und wechseln mit Cmd+E zwischen Viewer und Source-Editor. Später kommen ein Präsentationsmodus (v2) und das automatische Ergänzen von Dokument-Standards (v3) dazu.
+Nutzer sehen Markdown im Finder per Leertaste sofort gerendert, öffnen es per „Öffnen mit“ in einem eigenen Fenster im Viewer. Später kommen Editor (v1), ein Präsentationsmodus (v2) und das automatische Ergänzen von Dokument-Standards (v3) dazu.
 
-### Wichtigste Änderungen gegenüber v1.0
+### Getroffene Entscheidungen
 
 - Kein Rust-Kern und keine GPU-UI: Swift mit AppKit und SwiftUI, Viewer als eine WKWebView.
-- LaTeX und Mermaid nur noch in Fenced Code Blocks mit den Sprachen `latex`, `math` und `mermaid`, kein `$...$` mehr.
-- Intel entfällt, weil macOS 27 nur auf Apple Silicon läuft.
+- LaTeX und Mermaid (und später weitere besondere Renderings) nur in Fenced Code Blocks mit den Sprachen `latex`, `math` und `mermaid`
+  - kein `$...$`.
+- Mindestanforderung ist macOS 27 auf Apple Silicon.
 - Haupt-App ohne App Sandbox, mit Hardened Runtime; nur die Quick-Look-Extension ist sandboxed.
 - PDF-Export über die Druckfunktion (NSPrintOperation) statt `createPDF`.
 - Neu: Akzeptanzkriterien pro Anforderung, Phase 0 mit Spikes und bisher fehlende Anforderungen (Bilder, Links, rohes HTML, Suche, Drucken).
@@ -42,9 +43,8 @@ Der Editor arbeitet direkt auf dem Dateitext; Viewer, Quick Look und Export beko
 | --- | --- | --- |
 | FolioCore (Swift Package) | Frontmatter abtrennen und parsen, Markdown → HTML mit `data-sourcepos`, Fehlermodell | cmark-gfm über `swiftlang/swift-cmark` (Extensions: table, strikethrough, tasklist, autolink, footnotes), Yams |
 | Render-Vorlage (HTML/CSS/JS im Bundle) | Seite einmal laden, Inhalte per JS einspielen, Blöcke `latex`/`math` mit KaTeX und `mermaid` mit Mermaid rendern, Fehler inline zeigen | KaTeX, Mermaid.js, morphdom, Druck-Stylesheet |
-| Folio.app | Fenster pro Dokument, Viewer, Editor, Sidebar, Einstellungen, Export | AppKit mit `NSDocument`, SwiftUI für Sidebar, Toolbar und Einstellungen |
+| Folio.app | Fenster pro Dokument, Viewer, (später Editor), Sidebar, Einstellungen, Export | AppKit mit `NSDocument`, SwiftUI für Sidebar, Toolbar und Einstellungen |
 | Viewer | Zeigt das Dokument, scrollt, sucht, synchronisiert mit dem Editor | Eine WKWebView je Fenster (SwiftUI `WebView`/`WebPage`, falls Spike S2 das erlaubt) |
-| Source-Editor | Quelltext bearbeiten | `NSTextView` mit TextKit 1, Zeilennummern über `NSRulerView`, Highlighting über SwiftTreeSitter + Neon (`tree-sitter-md`, `tree-sitter-yaml`) |
 | FolioQuickLook.appex | Vorschau im Finder, nur lesen | `QLPreviewingController` mit eigener WKWebView, FolioCore und dieselbe Vorlage |
 
 ### Render-Pipeline
@@ -71,7 +71,7 @@ Der Editor arbeitet direkt auf dem Dateitext; Viewer, Quick Look und Export beko
 
 ## Entscheidungen
 
-Alle Architektur-Entscheidungen für v1 sind getroffen; jede gilt, bis ein Spike aus Phase 0 sie widerlegt.
+Alle Architektur-Entscheidungen für v0 sind getroffen; jede gilt, bis ein Spike aus Phase 0 sie widerlegt.
 
 | Nr. | Entscheidung | Begründung | Verworfen |
 | --- | --- | --- | --- |
@@ -79,18 +79,17 @@ Alle Architektur-Entscheidungen für v1 sind getroffen; jede gilt, bis ein Spike
 | E2 | Komplett Swift, kein Rust-Kern | Ohne Inline-Mathe reicht cmark-gfm; eine Sprache, ein Build, keine Sprachgrenze | comrak in Rust über UniFFI |
 | E3 | LaTeX und Mermaid nur in Fenced Code Blocks mit den Sprachen `latex`, `math` (Alias, GitHub-kompatibel) und `mermaid` | Parser-sicher, kein Konflikt mit `$` in Preisangaben | `$...$` und `$$...$$` |
 | E4 | `latex/`math enthalten einen Mathe-Ausdruck, gerendert mit KaTeX im Display-Mode | KaTeX ist schnell und offline; vollständiges LaTeX (documentclass, TikZ) ist kein Ziel | MathJax |
-| E5 | Editor: `NSTextView` mit TextKit 1, `NSRulerView`, SwiftTreeSitter + Neon | Undo, Suchen/Ersetzen, Rechtschreibung, IME, Diktat, Writing Tools gibt es ohne Aufwand | CodeMirror 6, TextKit 2, SwiftUI `TextEditor` |
-| E6 | App-Hülle AppKit mit `NSDocument`, SwiftUI für Teilansichten | Volle Kontrolle über Dateizugriff, Autosave, `NSFilePresenter` | Reines SwiftUI `DocumentGroup` |
-| E7 | macOS 27 als Minimum, nur arm64 | macOS 27 läuft nur auf Apple Silicon; spart Universal-Build | Intel-Unterstützung |
-| E8 | Haupt-App ohne Sandbox, mit Hardened Runtime | Kein App Store; relative Bilder, Netzlaufwerke und Dateiüberwachung funktionieren direkt | App Sandbox mit Security-Scoped Bookmarks |
-| E9 | Verteilung über den Homebrew-Tap `donePM/homebrew-tap`; vor dem ersten öffentlichen Release Developer ID, Signatur und Notarisierung | Homebrew deaktiviert seit September 2026 Casks, die die Gatekeeper-Prüfung nicht bestehen | Unsigniertes Cask im offiziellen Repo |
-| E10 | PDF-Export über `NSPrintOperation` aus der WebView | Echte Seitenumbrüche; `createPDF` erzeugt eine einzige lange Seite | `WKWebView.createPDF` |
-| E11 | Keine Updates in der App für v1, nur `brew upgrade` | Weniger Aufwand, passt zum Verteilweg | Sparkle |
-| E12 | Quick Look folgt bis zur Developer ID dem System-Theme | App Group braucht eine Team-ID | Eigene Theme-Einstellung in Quick Look ab Tag 1 |
+| E5 | App-Hülle AppKit mit `NSDocument`, SwiftUI für Teilansichten | Volle Kontrolle über Dateizugriff, Autosave, `NSFilePresenter` | Reines SwiftUI `DocumentGroup` |
+| E6 | macOS 27 als Minimum, nur arm64 | macOS 27 läuft nur auf Apple Silicon; spart Universal-Build | Intel-Unterstützung |
+| E7 | Haupt-App ohne Sandbox, mit Hardened Runtime | Kein App Store; relative Bilder, Netzlaufwerke und Dateiüberwachung funktionieren direkt | App Sandbox mit Security-Scoped Bookmarks |
+| E8 | Verteilung über den Homebrew-Tap `donePM/homebrew-tap`; vor dem ersten öffentlichen Release Developer ID, Signatur und Notarisierung | Homebrew deaktiviert seit September 2026 Casks, die die Gatekeeper-Prüfung nicht bestehen | Unsigniertes Cask im offiziellen Repo |
+| E9 | PDF-Export über `NSPrintOperation` aus der WebView | Echte Seitenumbrüche; `createPDF` erzeugt eine einzige lange Seite | `WKWebView.createPDF` |
+| E10 | Keine Updates in der App für v1, nur `brew upgrade` | Weniger Aufwand, passt zum Verteilweg | Sparkle |
+| E11 | Quick Look folgt bis zur Developer ID dem System-Theme | App Group braucht eine Team-ID | Eigene Theme-Einstellung in Quick Look ab Tag 1 |
 
 ## Phase 0: Spikes
 
-Phase 0 klärt in sieben Spikes die technischen Annahmen, bevor v1 gebaut wird. Jeder Spike endet mit einem kurzen Ergebnisprotokoll im Repo (`docs/spikes/Sx.md`) und, wenn er scheitert, mit dem genannten Plan B.
+Phase 0 klärt in sieben Spikes die technischen Annahmen, bevor v0 gebaut wird. Jeder Spike endet mit einem kurzen Ergebnisprotokoll im Repo (`docs/spikes/S0-x.md`) und, wenn er scheitert, mit dem genannten Plan B.
 
 | Spike | Frage | Erfolgskriterium | Plan B |
 | --- | --- | --- | --- |
@@ -100,11 +99,8 @@ Phase 0 klärt in sieben Spikes die technischen Annahmen, bevor v1 gebaut wird. 
 | S4 Quick Look Bilder | Darf die sandboxed Extension relative Bilder neben der Datei lesen? | `![](./img/a.png)` wird in der Vorschau angezeigt | Platzhalter mit Dateiname; Einschränkung dokumentiert |
 | S5 Signatur | Lädt macOS 27 eine ad-hoc-signierte Quick-Look-Extension aus einem eigenen Tap? | Extension erscheint in den Systemeinstellungen und liefert Vorschauen | Developer ID schon für die Beta |
 | S6 PDF | Liefert `NSPrintOperation` saubere Seitenumbrüche mit Mermaid-SVGs? | Diagramme und Tabellenzeilen werden nicht zerschnitten (`break-inside: avoid`) | Diagramme vor dem Druck als Bild rastern |
-| S7 Editor-Highlighting | Hält NSTextView + Neon das Tippen flüssig? | 1-MB-Datei: Tastenanschlag bis Darstellung ≤ 16 ms | CodeEditSourceEditor evaluieren |
 
-Zusätzlich bewertet: CodeEditSourceEditor einen halben Tag lang als fertige Alternative zu E5.
-
-## v1: Funktionale Anforderungen
+## Funktionale Anforderungen
 
 Jede Anforderung gilt als erfüllt, wenn alle ihre Akzeptanzkriterien (AK) automatisiert oder per dokumentiertem manuellem Test bestanden sind. Testdateien liegen unter `Tests/Fixtures`.
 
@@ -119,10 +115,9 @@ Jede Anforderung gilt als erfüllt, wenn alle ihre Akzeptanzkriterien (AK) autom
 
 - AK: Alle drei Wege öffnen die Datei in einem neuen Fenster.
 
-**FR-1.3 Speicherorte.** Öffnen und Speichern funktionieren auf lokalen Volumes, externen Laufwerken, SMB/NFS, iCloud Drive und FUSE-Mounts (Cryptomator).
+**FR-1.3 Speicherorte.** Öffnen funktioniert auf lokalen Volumes, externen Laufwerken, SMB/NFS, iCloud Drive und FUSE-Mounts (Cryptomator).
 
-- AK: Auf jedem dieser Volume-Typen lässt sich eine Datei öffnen, ändern und speichern, ohne dass Inhalt verloren geht.
-- AK: Scheitert atomares Speichern (Temp-Datei + Rename), schreibt Folio direkt in die Datei und meldet das nicht als Fehler.
+- AK: Auf jedem dieser Volume-Typen lässt sich eine Datei öffnen.
 
 **FR-1.4 Ein Fenster pro Datei.** Jede Datei bekommt ein eigenes Fenster, keine Tabs.
 
@@ -131,14 +126,11 @@ Jede Anforderung gilt als erfüllt, wenn alle ihre Akzeptanzkriterien (AK) autom
 
 **FR-1.5 Dateisicherheit.**
 
-- AK: Ungespeicherte Änderungen zeigt das Fenster mit dem macOS-Standard (Punkt im Schließen-Knopf, „Bearbeitet“ im Titel).
-- AK: Beim Schließen mit ungespeicherten Änderungen erscheint die Standard-Abfrage Sichern / Nicht sichern / Abbrechen.
 - AK: Ändert ein anderes Programm die Datei, lädt Folio sie ohne lokale Änderungen still neu; mit lokalen Änderungen fragt es, welche Version gilt.
 - AK: Auf Netzlaufwerken erkennt Folio externe Änderungen spätestens nach 5 Sekunden (Polling als Fallback für `NSFilePresenter`).
 
 **FR-1.6 Zeichenkodierung.** Folio liest UTF-8 mit und ohne BOM.
 
-- AK: Zeilenenden (LF oder CRLF) bleiben beim Speichern so, wie sie in der Datei waren.
 - AK: Eine Datei, die kein gültiges UTF-8 ist, öffnet sich mit einem Hinweis im Fenster, ohne Absturz und ohne stilles Umkodieren.
 
 ### Quick Look
@@ -149,25 +141,13 @@ Jede Anforderung gilt als erfüllt, wenn alle ihre Akzeptanzkriterien (AK) autom
 - AK: Der Systemknopf „Mit Folio öffnen“ öffnet die Datei in der App.
 - AK: Die Vorschau folgt dem System-Theme (siehe E12).
 
-### Viewer und Editor
+### Viewer
 
-**FR-1.8 Startmodus.** Neue Fenster starten im Viewer. In den Einstellungen lässt sich das dauerhaft auf Editor umstellen.
-
-**FR-1.9 Umschalten.** Cmd+E und ein Toolbar-Schalter wechseln zwischen Viewer und Editor.
-
-- AK: Der Wechsel dauert höchstens 100 ms.
-- AK: Die oberste sichtbare Quellzeile bleibt nach dem Wechsel im sichtbaren Bereich (über `data-sourcepos`).
-
-**FR-1.10 Source-Editor.**
-
-- AK: Syntax-Highlighting für Frontmatter (YAML), CommonMark, GFM, Code-Fences sowie `latex`-, `math`- und `mermaid`-Blöcke.
-- AK: Zeilennummern sind sichtbar und in den Einstellungen abschaltbar.
-- AK: Undo/Redo, Suchen/Ersetzen (Find-Bar), Rechtschreibprüfung und Eingabemethoden funktionieren wie in TextEdit.
-- AK: Tippen in einer 1-MB-Datei bleibt flüssig (Spike S7).
+**FR-1.8 Startmodus.** Neue Fenster starten im Viewer.
 
 **FR-1.11 Suche im Viewer.** Cmd+F durchsucht den gerenderten Text und hebt Treffer hervor.
 
-**FR-1.12 Zoom.** Cmd+Plus, Cmd+Minus und Cmd+0 ändern die Schriftgröße im Viewer und Editor; die Einstellung gilt für alle Fenster.
+**FR-1.12 Zoom.** Cmd+Plus, Cmd+Minus und Cmd+0 ändern die Schriftgröße im Viewer; die Einstellung gilt für alle Fenster und wird in den Settings gespeichert. Das Setting kann auch in den Settings verändert werden.
 
 ### Rendering
 
@@ -193,7 +173,7 @@ Jede Anforderung gilt als erfüllt, wenn alle ihre Akzeptanzkriterien (AK) autom
 **FR-1.17 Bilder.** Relative und absolute lokale Pfade werden angezeigt.
 
 - AK: `![](./img/a.png)` neben der Datei wird angezeigt, auch auf Netzlaufwerken.
-- AK: Remote-Bilder (`https://`) werden in v1 nicht geladen; an ihrer Stelle steht ein Platzhalter mit der URL.
+- AK: Remote-Bilder (`https://`) werden in v0 nicht geladen; an ihrer Stelle steht ein Platzhalter mit der URL.
 - AK: Ein fehlendes Bild zeigt einen Platzhalter mit dem Dateinamen.
 
 **FR-1.18 Links.**
@@ -235,22 +215,6 @@ Jede Anforderung gilt als erfüllt, wenn alle ihre Akzeptanzkriterien (AK) autom
 - AK: Seitenumbrüche zerschneiden keine Diagramme, Formeln oder Tabellenzeilen.
 - AK: Das PDF verwendet ein helles Druck-Stylesheet, auch wenn die App im Dunkelmodus läuft.
 
-### Git
-
-**FR-1.27 Git-Änderungsmarkierungen im Editor.** Liegt die Datei in einem Git-Repository, markiert die Zeilennummern-Spalte des Editors alle Zeilen, die sich vom letzten Commit (`HEAD`) unterscheiden. Folio führt keine Git-Aktionen aus, es zeigt nur an.
-
-- AK: Neue Zeilen sind grün, geänderte blau, gelöschte Zeilen erscheinen als Dreieck zwischen den Nachbarzeilen; die Farben unterscheiden sich auch in der Helligkeit.
-- AK: Verglichen wird der aktuelle Editor-Inhalt, ungespeicherte Änderungen eingeschlossen; die Markierungen aktualisieren sich spätestens 200 ms nach der letzten Eingabe.
-- AK: Eine Datei, die Git nicht verfolgt, ist vollständig als neu markiert; eine Datei in `.gitignore` bekommt keine Markierungen.
-- AK: Nach einem Commit, Checkout oder Branch-Wechsel aktualisieren sich die Markierungen innerhalb von 2 Sekunden (Überwachung von `.git/HEAD` und `.git/index`).
-- AK: Worktrees und Submodule funktionieren, weil Folio den Repo-Pfad über `git rev-parse --show-toplevel` ermittelt.
-- AK: Ist kein Git installiert (geprüft über `xcode-select -p` und `/opt/homebrew/bin/git`), bleibt das Feature still aus; es erscheint nie der Installationsdialog der Command Line Tools.
-- AK: Git-LFS-Dateien bekommen keine Markierungen.
-- AK: Git läuft im Hintergrund mit Timeout von 3 Sekunden; auf langsamen Netzlaufwerken blockiert es weder Öffnen noch Tippen.
-- AK: Das Feature ist in den Einstellungen abschaltbar, standardmäßig an.
-
-Umsetzung: `git show HEAD:<pfad>` holt die Vergleichsbasis einmal; der zeilenweise Vergleich läuft in Swift (`difference(from:)`), nicht über `git diff`. Kein libgit2.
-
 ## Nicht-funktionale Anforderungen
 
 Alle Zeitwerte gelten auf einem MacBook Air M1 mit macOS 27 und einer 100-KB-Testdatei ohne Mermaid, gemessen mit Instruments (Signposts) im Release-Build.
@@ -260,36 +224,18 @@ Alle Zeitwerte gelten auf einem MacBook Air M1 mit macOS 27 und einer 100-KB-Tes
 | NFR-1 | Kaltstart: Doppelklick bis Text sichtbar | ≤ 250 ms (endgültig nach Spike S1) |
 | NFR-2 | Weiteres Fenster öffnen bis Text sichtbar | ≤ 100 ms |
 | NFR-3 | Quick-Look-Vorschau bis Text sichtbar | ≤ 300 ms |
-| NFR-4 | Wechsel Viewer ↔ Editor | ≤ 100 ms |
-| NFR-5 | Tastenanschlag bis Darstellung im Editor, 1-MB-Datei | ≤ 16 ms |
-| NFR-6 | Scrollen im Viewer | ohne sichtbares Ruckeln bei 120 Hz |
-| NFR-7 | Speicher je offenem Fenster (100-KB-Datei, ohne Mermaid) | ≤ 150 MB inkl. WebContent-Prozess, endgültig nach Spike S1 |
-| NFR-8 | Stabilität | Kein Absturz von App oder Extension durch fehlerhaftes Markdown, YAML, LaTeX oder Mermaid; geprüft mit einem Fuzz-Korpus in FolioCore |
-| NFR-9 | Offline | Alle Bibliotheken (KaTeX, Mermaid, highlight.js, morphdom) im Bundle; die WebView macht keine Netzwerkanfragen |
-| NFR-10 | Barrierefreiheit | Viewer und Editor sind mit VoiceOver bedienbar; Kontraste in beiden Themes nach WCAG AA |
-| NFR-11 | Sprache der Oberfläche | Deutsch und Englisch, abhängig von der Systemsprache |
+| NFR-4 | Scrollen im Viewer | ohne sichtbares Ruckeln bei 120 Hz |
+| NFR-5 | Speicher je offenem Fenster (100-KB-Datei, ohne Mermaid) | ≤ 150 MB inkl. WebContent-Prozess, endgültig nach Spike S1 |
+| NFR-6 | Stabilität | Kein Absturz von App oder Extension durch fehlerhaftes Markdown, YAML, LaTeX oder Mermaid; geprüft mit einem Fuzz-Korpus in FolioCore |
+| NFR-7 | Offline | Alle Bibliotheken (KaTeX, Mermaid, highlight.js, morphdom) im Bundle; die WebView macht keine Netzwerkanfragen |
+| NFR-8 | Barrierefreiheit | Viewer und Editor sind mit VoiceOver bedienbar; Kontraste in beiden Themes nach WCAG AA |
+| NFR-9 | Sprache der Oberfläche | Deutsch und Englisch, abhängig von der Systemsprache |
 
 Mermaid-lastige Dateien sind von NFR-1 bis NFR-3 ausgenommen: Dort gilt nur, dass der Text vor den Diagrammen erscheint.
 
-## Ausblick v2 und v3
+## Ausblick v1, v2 und v3
 
-v2 und v3 sind noch nicht spezifiziert; v1 muss nur die unten genannten Vorbereitungen treffen.
-
-### v2: Präsentationen und Standard-Erkennung
-
-- **FR-2.1 Präsentationsmodus, Marp-kompatibel:** Erkennung über `marp: true` im Frontmatter; Folienübersicht, Vor/Zurück, Vollbild, Presenter-Ansicht mit Speaker Notes aus HTML-Kommentaren, Themes, Übergänge; GFM, LaTeX- und Mermaid-Blöcke auf Folien. Umsetzung voraussichtlich mit `marp-core` in der WebView.
-- **FR-2.2 Standard-Erkennung (nur lesend):** Folio erkennt Konventionen wie .mdc Cursor Rules, OKF, SKILL.md, ADR und Präsentationen und zeigt in der Sidebar, welche Pflichtfelder oder Abschnitte fehlen.
-
-### v3: Standard auswählen und ergänzen
-
-- **FR-3.1 Deklarative Standards:** Definitionen als externe YAML/TOML/JSON-Dateien mit Pflicht-Keys und erwarteten Abschnitten; neue Standards ohne Codeänderung.
-- **FR-3.2 Auto-Scaffold:** Folio ergänzt nur fehlende Frontmatter-Keys und Überschriften; bestehender Inhalt, Kommentare und Formatierung bleiben byte-genau erhalten.
-
-### Was v1 dafür vorbereitet
-
-- Die Render-Vorlage ist so gebaut, dass ein zweiter Modus (Folien) sie wiederverwenden kann.
-- FolioCore liefert Positionen (Zeile und Spalte) für Frontmatter-Keys und Überschriften. v3 ändert den Text an diesen Positionen, statt YAML neu zu serialisieren.
-- Die Sidebar hat einen Bereich unter den Key-Value-Paaren, in den v2 den Status der Standard-Prüfung einhängen kann.
+Version v1 ist schon spezifiziert und in ./prd-v1.md zu finden. Die weiteren Versionen sind in den entsprechenden prd-v*.md zu finden.
 
 ## App-Icon
 
@@ -309,7 +255,7 @@ Das App-Icon zeigt ein Dokumentblatt mit Eselsohr, Frontmatter-Balken und dem Ma
 
 Das Markdown-Zeichen stammt von Dustin Curtis (`dcurtis/markdown-mark`); die Lizenz (vermutlich CC0) wird vor dem Release geprüft.
 
-## Non-Goals v1
+## Non-Goals v0
 
 - Keine Tabs innerhalb eines Fensters.
 - Kein Obsidian-Vault, keine Backlinks, kein Graph, keine Wiki-Links (`[[...]]`).
