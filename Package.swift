@@ -5,8 +5,12 @@ let package = Package(
     name: "Folio",
     platforms: [.macOS(.v26)],
     products: [.executable(name: "Folio", targets: ["FolioApp"])],
+    dependencies: [.package(url: "https://github.com/swiftlang/swift-cmark", from: "0.9.0")],
     targets: [
-        .target(name: "FolioCore"),
+        .target(name: "FolioCore", dependencies: [
+            .product(name: "cmark-gfm", package: "swift-cmark"),
+            .product(name: "cmark-gfm-extensions", package: "swift-cmark"),
+        ]),
         .executableTarget(name: "FolioApp", dependencies: ["FolioCore"]),
         // One test target only: SwiftPM passes the swift-testing macro plugin to just one test target.
         .testTarget(name: "FolioTests", dependencies: ["FolioCore"]),
