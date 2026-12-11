@@ -161,6 +161,7 @@ function cleanCss(value) {
   return value.replace(/url\s*\(\s*(?![\s'"]*#)[^)]*\)/gi, "none");
 }
 const SVG_NS = "http://www.w3.org/2000/svg";
+const MATHML_NS = "http://www.w3.org/1998/Math/MathML"; // WebKit follows href on any MathML element
 
 // The export (folioExportBody) runs without the CSP, so handlers, script URLs and remote loads must not survive here.
 // mermaid: Mermaid needs its own <style> (raw HTML gets none), and its images are not checked by prepare().
@@ -179,6 +180,7 @@ function sanitize(root, fromMermaid = false) {
       // name, and the id of these elements, become properties of document: <img name="createElement"> would clobber it.
       // Heading ids ("links", "title") are not named properties and must survive as anchors in the export.
       const bad = n.startsWith("on") || n === "srcset" || n === "name" || (n === "id" && /^(img|form|embed|object|iframe)$/.test(el.localName) && value in document)
+        || (el.namespaceURI === MATHML_NS && (n === "href" || n === "xlink:href"))
         || (URL_ATTRS.has(n) && !imgSrc && !(link ? safeUrl(value) : localUrl(value)));
       // Any SVG attribute may be a presentation attribute (fill, filter, cursor, marker-end, …) parsed as CSS.
       const css = n === "style" || el.namespaceURI === SVG_NS ? cleanCss(value) : value;
@@ -285,8 +287,8 @@ const openable = (href) => {
 
 doc.addEventListener("click", (e) => {
   if (e.target instanceof HTMLInputElement && e.target.type === "checkbox") { e.preventDefault(); return; }
-  // Every link, also SVG <a xlink:href>: none may navigate the view itself.
-  const a = e.target.closest?.("a, area");
+  // Every link, also SVG <a xlink:href> and any element with href: none may navigate the view itself.
+  const a = e.target.closest?.("a, area, [href]");
   if (!a) return;
   e.preventDefault();
   const href = a.getAttribute("href") ?? a.getAttribute("xlink:href") ?? "";

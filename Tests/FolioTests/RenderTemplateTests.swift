@@ -31,6 +31,7 @@ private let hostile = """
     <img src="https://example.com/r.png" alt="Remote"><img src="//example.com/r.png">
     <svg><a href="javascript:alert(1)"><text>s</text></a><a xlink:href="evil.html"><text id="x">x</text></a><set attributeName="href" to="javascript:alert(1)"/>
     <title>&lt;img src=x onerror=alert(1)&gt;</title><rect style="fill:url(https://example.com/x)"/></svg>
+    <math><mtext href="evil.html" id="m">m</mtext></math>
     <math><mtext><table><mglyph><style><img src=x onerror=alert(1)></style></mglyph></table></mtext></math>
     <p style="background:url(https://example.com/x)">p</p>
     """
@@ -54,6 +55,10 @@ private let check = """
       placeholders: doc.querySelectorAll(".folio-placeholder").length,
       clobbered: typeof document.createElement !== "function",
       svgLinkBlocked: !doc.querySelector("#x").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })),
+      mathHref: doc.querySelector("#m").hasAttribute("href"),
+      // Click handler as second line of defense: set the href again after sanitize() removed it.
+      mathLinkBlocked: (doc.querySelector("#m").setAttribute("href", "evil.html"),
+        !doc.querySelector("#m").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))),
       openable: ["//evil.com/x.md", "\\\\\\\\evil.com\\\\x.md", "/\\t/evil.com/x.md", "./other.md"].map((h) => !!openable(h)),
     });
     """
@@ -71,6 +76,8 @@ func renderTemplateDropsActiveContent() async throws {
     #expect(result["placeholders"] as? Int == 3) // remote, network path, missing x
     #expect(result["clobbered"] as? Bool == false) // <img name="createElement"> must not shadow document.createElement
     #expect(result["svgLinkBlocked"] as? Bool == true) // SVG <a xlink:href> must not navigate the view
+    #expect(result["mathLinkBlocked"] as? Bool == true) // MathML href must not navigate the view
+    #expect(result["mathHref"] as? Bool == false)
     #expect(result["openable"] as? [Bool] == [false, false, false, true]) // network paths never reach Swift
 }
 
