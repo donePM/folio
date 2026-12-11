@@ -18,14 +18,6 @@ private let signposter = OSSignposter(subsystem: "com.donepm.folio", category: .
     }
 }
 
-/// WKUserContentController keeps its handlers strongly; this breaks the cycle with the controller.
-private final class WeakHandler: NSObject, WKScriptMessageHandler {
-    weak var target: ViewerController?
-    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        target?.received(message.body)
-    }
-}
-
 /// The rendered document: a WKWebView with the template web/index.html.
 final class ViewerController: NSViewController, WKNavigationDelegate {
     static let appRoot: URL = {
@@ -34,7 +26,7 @@ final class ViewerController: NSViewController, WKNavigationDelegate {
         return FileManager.default.fileExists(atPath: bundled.path)
             ? bundled : URL(filePath: #filePath).appending(path: "../../../web").standardizedFileURL
     }()
-    static let template = URL(string: "folio://app/index.html")!
+    static let template = Viewer.template
 
     private let web: WKWebView
     private var templateLoaded = false
@@ -46,11 +38,11 @@ final class ViewerController: NSViewController, WKNavigationDelegate {
     init() {
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(FolioSchemeHandler(appRoot: Self.appRoot), forURLScheme: "folio")
-        let handler = WeakHandler()
-        config.userContentController.add(handler, name: "folio")
+        weak var weakSelf: ViewerController?
+        config.userContentController.add(ScriptMessageHandler { weakSelf?.received($0) }, name: "folio")
         web = WKWebView(frame: NSRect(x: 0, y: 0, width: 800, height: 750), configuration: config)
         super.init(nibName: nil, bundle: nil)
-        handler.target = self
+        weakSelf = self
         web.navigationDelegate = self
         web.setAccessibilityLabel(String(localized: "Document"))
         web.load(URLRequest(url: Self.template))
@@ -72,16 +64,8 @@ final class ViewerController: NSViewController, WKNavigationDelegate {
 
     private func render() {
         guard isReady, let (doc, fileURL) = content else { return }
-        let html = doc.isInvalidEncoding
-            ? "<p class=\"folio-placeholder\">\(escape(String(localized: "This file is not valid UTF-8. Folio shows it once it is saved as UTF-8.")))</p>"
-            : doc.html
-        let options: [String: Any] = [
-            // path(percentEncoded:) of a folder ends in "/", so relative images resolve inside it.
-            "fontSize": ViewerSettings.fontSize(),
-            "base": "folio://doc" + fileURL.deletingLastPathComponent().path(percentEncoded: true),
-            "strings": ["imageMissing": String(localized: "Image not readable"),
-                        "remoteImage": String(localized: "Remote image not loaded")],
-        ]
+        let (html, shared) = Viewer.renderArguments(doc, fileURL: fileURL)
+        let options = shared.merging(["fontSize": ViewerSettings.fontSize()]) { $1 }
         web.callAsyncJavaScript("return await folioRender(html, options)", arguments: ["html": html, "options": options],
                                 in: nil, in: .page, completionHandler: nil)
     }
@@ -128,11 +112,6 @@ final class ViewerController: NSViewController, WKNavigationDelegate {
         return operation
     }
 
-    private func escape(_ s: String) -> String {
-        s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
-            .replacingOccurrences(of: ">", with: "&gt;")
-    }
-
     fileprivate func received(_ body: Any) {
         if body as? String == "ready" {
             isReady = true
@@ -170,7 +149,8 @@ final class ViewerController: NSViewController, WKNavigationDelegate {
     // NFR-7: the view only ever shows the bundled template; links go through the "open" message.
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
-        let allow = !templateLoaded && action.targetFrame?.isMainFrame == true && action.request.url == Self.template
+        let allow = Viewer.allowsNavigation(to: action.request.url, isMainFrame: action.targetFrame?.isMainFrame == true,
+                                            templateLoaded: templateLoaded)
         if allow { templateLoaded = true }
         decisionHandler(allow ? .allow : .cancel)
     }
