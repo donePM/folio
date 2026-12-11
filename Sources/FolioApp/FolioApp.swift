@@ -7,7 +7,7 @@ import AppKit
             let delegate = AppDelegate()
             app.delegate = delegate
             app.mainMenu = mainMenu()
-            app.run()
+            withExtendedLifetime(delegate) { app.run() } // NSApplication.delegate is weak
         }
     }
 }

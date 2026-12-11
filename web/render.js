@@ -277,12 +277,11 @@ async function folioRender(html, { base, strings, fontSize, lang } = {}) {
 // Images that fail to load become a placeholder with the file name (error does not bubble, so capture).
 doc.addEventListener("error", (e) => { if (e.target instanceof HTMLImageElement) imageMissing(e.target); }, true);
 
-// Only web and mail links and relative Markdown files go to Swift; everything else is dropped.
+// Web, mail, file: and relative links go to Swift (LinkTarget decides: Markdown opens, other files show in Finder).
 // Relative ones must stay in the document's protocol and host: "//host/x.md" or "\\host\x.md" is a network path.
 const openable = (href) => {
   const scheme = urlScheme(href);
-  return scheme === "http" || scheme === "https" || scheme === "mailto"
-    || (scheme === undefined && /\.(md|markdown)$/i.test(href.split(/[?#]/)[0]) && localUrl(href));
+  return ["http", "https", "mailto", "file"].includes(scheme) || (scheme === undefined && href !== "" && localUrl(href));
 };
 
 doc.addEventListener("click", (e) => {
@@ -303,6 +302,8 @@ doc.addEventListener("click", (e) => {
     }
   } else if (openable(href)) {
     post({ open: href }); // Swift checks the same allowlist again
+  } else if (href) {
+    post({ ignored: href }); // Swift beeps, so the click is not silently lost
   }
 });
 

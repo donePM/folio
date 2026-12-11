@@ -97,6 +97,7 @@ final class ViewerController: NSViewController, WKNavigationDelegate {
             signpost = nil
             ViewerPool.prewarm() // after the first frame, so warming stays out of the measured window
         }
+        if message["ignored"] != nil { NSSound.beep() }
         if let href = message["open"] as? String, let fileURL = content?.fileURL { open(href, from: fileURL) }
     }
 
@@ -111,7 +112,9 @@ final class ViewerController: NSViewController, WKNavigationDelegate {
         case let .file(url):
             // Reveal instead of open: opening could launch an app or script the document points at.
             NSWorkspace.shared.activateFileViewerSelecting([url])
-        case .anchor, .ignored:
+        case .ignored:
+            NSSound.beep()
+        case .anchor:
             break
         }
     }

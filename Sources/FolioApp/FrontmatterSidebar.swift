@@ -3,11 +3,17 @@ import FolioCore
 import SwiftUI
 
 extension NSColor {
-    /// Amber accent of folio.css (--accent), light and dark.
+    /// Amber accent, darker than folio.css in light mode: the sidebar sits on the grey window background (AA, NFR-8).
     static let folioAccent = NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            ? NSColor(srgbRed: 0xF5 / 255, green: 0x9E / 255, blue: 0x0B / 255, alpha: 1)
-            : NSColor(srgbRed: 0xB4 / 255, green: 0x53 / 255, blue: 0x09 / 255, alpha: 1)
+        let rgb: Int = switch appearance.bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua,
+                                                          .accessibilityHighContrastDarkAqua]) {
+        case .darkAqua: 0xF59E0B
+        case .accessibilityHighContrastDarkAqua: 0xFCD34D
+        case .accessibilityHighContrastAqua: 0x78350F
+        default: 0x92400E
+        }
+        return NSColor(srgbRed: CGFloat(rgb >> 16) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255,
+                       blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
     }
 }
 
@@ -18,6 +24,8 @@ extension NSColor {
 /// Frontmatter as a key-value list (FR-1.20, FR-1.21), after docs/mockups/viewer.png.
 struct FrontmatterSidebar: View {
     let model: SidebarModel
+    @State private var position = ScrollPosition()
+    @State private var geometry: ScrollGeometry?
 
     var body: some View {
         ScrollView {
@@ -41,6 +49,29 @@ struct FrontmatterSidebar: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .textSelection(.enabled)
+        .scrollPosition($position)
+        .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { geometry = $1 }
+        // WCAG 2.1.1: the list is reachable by Tab and scrolls with the arrow, page, home and end keys.
+        .focusable()
+        .onKeyPress(keys: [.upArrow, .downArrow, .pageUp, .pageDown, .home, .end]) { press in
+            scroll(press.key)
+            return .handled
+        }
+    }
+
+    private func scroll(_ key: KeyEquivalent) {
+        guard let g = geometry else { return }
+        let page = max(g.containerSize.height - 40, 40)
+        let step: CGFloat = switch key {
+        case .upArrow: -40
+        case .downArrow: 40
+        case .pageUp: -page
+        case .pageDown: page
+        case .home: -.infinity
+        default: .infinity
+        }
+        let maxY = max(g.contentSize.height - g.containerSize.height, 0)
+        position.scrollTo(y: min(max(g.contentOffset.y + step, 0), maxY))
     }
 
     private func header(_ count: Text?) -> some View {

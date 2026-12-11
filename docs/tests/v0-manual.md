@@ -15,13 +15,18 @@ Vorbereitung: `make app`, dann `build/Folio.app` nach `/Applications` kopieren (
 | 9 | FR-1.4 Wiederherstellung | Zwei Dateien offen, ⌘Q, Folio neu starten. Voraussetzung: Systemeinstellungen → Schreibtisch & Dock → „Fenster beim Beenden einer App schließen“ aus | Beide Fenster erscheinen wieder an ihrer Position |
 | 10 | FR-1.5 externe Änderung | Datei offen lassen, in einem anderen Editor ändern und sichern (auch mit `echo x >> datei.md`) | Fenster lädt still neu, ohne Dialog; Scrollposition bleibt (morphdom) |
 | 11 | FR-1.5 Netzlaufwerk | Wie 10, aber Datei auf SMB/NFS, Änderung von einem zweiten Rechner aus | Neuer Inhalt nach spätestens 5 s (Polling alle 2 s) |
+| 11a | FR-1.5 Datei weg | Offene Datei löschen oder Rechte entziehen (`chmod 000`), VoiceOver an | Nach höchstens 4 s steht im Untertitel „Datei nicht verfügbar, letzte Version wird angezeigt“, VoiceOver sagt es an; nach Wiederherstellen verschwindet der Hinweis |
+| 11b | FR-1.5 Umbenennen | Offene Datei im Finder umbenennen oder in einen anderen Ordner schieben | Untertitel zeigt den neuen Ordner; relative Bilder und Links funktionieren weiter |
 | 12 | FR-1.6 Kodierung | Datei mit UTF-8-BOM öffnen; Datei in Latin-1 (`printf '# Gr\xfc\xdfe' > l1.md`) öffnen | BOM-Datei normal; Latin-1-Datei zeigt nur den Hinweis „Diese Datei ist kein gültiges UTF-8 …“, kein Absturz |
 | 13 | FR-1.8 Startmodus | Datei öffnen | Fenster zeigt den gerenderten Viewer |
 | 14 | FR-1.17 Bilder | `viewer.md` öffnen, Abschnitt „Bilder“ | Rotes Quadrat sichtbar; „Bild nicht lesbar: Fehlt (fehlt.png)“; „Remote-Bild nicht geladen: Remote (https://example.com/bild.png)“ |
 | 15 | FR-1.17 absolut | In eine .md `![](/Users/<ich>/Pictures/x.png)` schreiben | Bild wird angezeigt |
 | 16 | FR-1.18 extern | Link „Externer Link“ klicken | Standardbrowser öffnet github.com, das Fenster bleibt unverändert |
 | 17 | FR-1.18 Markdown | `other.md` neben `viewer.md` anlegen, Link „Relative Markdown-Datei“ klicken | `other.md` öffnet sich in einem neuen Folio-Fenster; fehlt die Datei, kommt eine Fehlermeldung |
+| 17a | FR-1.18 andere Dateien | Links auf eine `.mdc`-Datei, eine PDF und `file:///tmp/x.md` klicken | `.mdc` und `x.md` öffnen sich in Folio, die PDF wird im Finder markiert |
+| 17b | FR-1.18 gesperrt | Link mit `javascript:` oder `ftp:` klicken | Systemton, sonst passiert nichts |
 | 18 | FR-1.18 Anker | „Zu den Formeln“ und „Zur zweiten Überschrift“ klicken | Scrollt zur ersten bzw. zweiten Überschrift „Formeln“; „Fehlender Anker“ tut nichts |
+| 18a | NFR-8 Sidebar-Tastatur | Langes Frontmatter, mit Tab in die Sidebar, Pfeil-, Bild- und Pos1/Ende-Tasten | Fokusring sichtbar, die Sidebar scrollt |
 | 19 | FR-1.20 Sidebar | `viewer.md` öffnen | Rechts „FRONTMATTER“ und „4 Einträge“; `title` als Text, `status` kursiv „leer“, `tags` „macos, swift, prd“, `owner` eingerückt mit Linie: „name: Robert“, „team: donePM“; Keys in Amber |
 | 20 | FR-1.20 ein/aus | Toolbar-Schalter oder Darstellung → „Sidebar ein/aus“ (⌃⌘S), dann Folio neu starten | Sidebar klappt ein/aus, der Schalter ist aktiv in Amber; der Zustand bleibt nach dem Neustart erhalten |
 | 21 | FR-1.20 ohne Frontmatter | Datei ohne `---`-Block öffnen | Sidebar ausgeblendet, Schalter und Menüpunkt deaktiviert |

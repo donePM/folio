@@ -60,10 +60,21 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
     /// Shows the current state of the document; called on open and after every reload.
     func update() {
         guard let doc = document as? MarkdownDocument, let url = doc.fileURL else { return }
-        window?.subtitle = (url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath
+        showAvailability()
         viewer.show(doc.rendered, fileURL: url)
         model.frontmatter = doc.rendered.frontmatter
         applySidebar(animated: false)
+    }
+
+    /// Subtitle = folder; if the file vanished, says so and announces it (WCAG 4.1.3), the old content stays visible.
+    func showAvailability() {
+        guard let doc = document as? MarkdownDocument, let url = doc.fileURL, let window else { return }
+        let folder = (url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath
+        guard doc.isUnavailable else { window.subtitle = folder; return }
+        let notice = String(localized: "File not available, showing the last version")
+        window.subtitle = "\(folder) – \(notice)"
+        NSAccessibility.post(element: window, notification: .announcementRequested,
+                             userInfo: [.announcement: notice, .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
 
     @objc func toggleFrontmatter(_ sender: Any?) {

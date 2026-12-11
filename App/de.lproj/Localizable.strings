@@ -21,6 +21,7 @@
 "This file is not valid UTF-8. Folio shows it once it is saved as UTF-8." = "Diese Datei ist kein gültiges UTF-8. Folio zeigt sie an, sobald sie als UTF-8 gespeichert ist.";
 "Image not readable" = "Bild nicht lesbar";
 "Remote image not loaded" = "Remote-Bild nicht geladen";
+"File not available, showing the last version" = "Datei nicht verfügbar, letzte Version wird angezeigt";
 
 /* Frontmatter sidebar */
 "Frontmatter" = "Frontmatter";

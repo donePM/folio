@@ -59,7 +59,7 @@ private let check = """
       // Click handler as second line of defense: set the href again after sanitize() removed it.
       mathLinkBlocked: (doc.querySelector("#m").setAttribute("href", "evil.html"),
         !doc.querySelector("#m").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }))),
-      openable: ["//evil.com/x.md", "\\\\\\\\evil.com\\\\x.md", "/\\t/evil.com/x.md", "./other.md"].map((h) => !!openable(h)),
+      openable: ["//evil.com/x.md", "\\\\\\\\evil.com\\\\x.md", "/\\t/evil.com/x.md", "./other.md", "x.mdc", "a.pdf", "file:///tmp/x.md", "javascript:x", ""].map((h) => !!openable(h)),
     });
     """
 
@@ -78,7 +78,7 @@ func renderTemplateDropsActiveContent() async throws {
     #expect(result["svgLinkBlocked"] as? Bool == true) // SVG <a xlink:href> must not navigate the view
     #expect(result["mathLinkBlocked"] as? Bool == true) // MathML href must not navigate the view
     #expect(result["mathHref"] as? Bool == false)
-    #expect(result["openable"] as? [Bool] == [false, false, false, true]) // network paths never reach Swift
+    #expect(result["openable"] as? [Bool] == [false, false, false, true, true, true, true, false, false]) // network paths never reach Swift
 }
 
 @MainActor private func loadTemplate() async throws -> WKWebView {
