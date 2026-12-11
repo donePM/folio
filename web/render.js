@@ -283,10 +283,11 @@ const openable = (href) => {
 
 doc.addEventListener("click", (e) => {
   if (e.target instanceof HTMLInputElement && e.target.type === "checkbox") { e.preventDefault(); return; }
-  const a = e.target.closest?.("a[href], area[href]");
+  // Every link, also SVG <a xlink:href>: none may navigate the view itself.
+  const a = e.target.closest?.("a, area");
   if (!a) return;
   e.preventDefault();
-  const href = a.getAttribute("href");
+  const href = a.getAttribute("href") ?? a.getAttribute("xlink:href") ?? "";
   if (href.startsWith("#")) {
     let target;
     try { target = document.getElementById(decodeURIComponent(href.slice(1))); } catch {}
