@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<!-- Only files from the bundle; no network. Inline styles are needed by KaTeX and Mermaid. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src folio:; style-src folio: 'unsafe-inline'; font-src folio:; img-src folio: data:">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<link rel="stylesheet" href="vendor/highlight/github.min.css" media="print, (prefers-color-scheme: light)">
+<link rel="stylesheet" href="vendor/highlight/github-dark.min.css" media="not print and (prefers-color-scheme: dark)">
+<link rel="stylesheet" href="folio.css">
+<script src="vendor/katex/katex.min.js"></script>
+<script src="vendor/morphdom/morphdom-umd.min.js"></script>
+</head>
+<body>
+<main id="doc" role="document"></main>
+<!-- External script: the CSP allows no inline scripts. -->
+<script src="render.js"></script>
+</body>
+</html>

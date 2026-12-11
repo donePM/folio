@@ -9,3 +9,4 @@ build/
 .test.log
 spikes/vendor/
 spikes/fixtures/img/
+web/vendor/

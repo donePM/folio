@@ -1,0 +1,256 @@
+"use strict";
+// Render template shared by app, Quick Look and export. Swift calls the folio* functions below.
+const post = (msg) => window.webkit?.messageHandlers?.folio?.postMessage(msg);
+const doc = document.getElementById("doc");
+const dark = matchMedia("(prefers-color-scheme: dark)");
+const DEFAULT_STRINGS = { imageMissing: "Bild nicht lesbar", remoteImage: "Remote-Bild nicht geladen" };
+let options = { base: document.baseURI, strings: DEFAULT_STRINGS };
+const t = (key) => options.strings?.[key] ?? DEFAULT_STRINGS[key];
+
+const scripts = new Map();
+const loadScript = (src) => scripts.get(src) ?? scripts.set(src, new Promise((resolve, reject) => {
+  const s = document.createElement("script");
+  s.src = src;
+  s.onload = resolve;
+  s.onerror = () => { scripts.delete(src); reject(new Error(`cannot load ${src}`)); };
+  document.head.append(s);
+})).get(src);
+
+function placeholder(text, className = "folio-placeholder") {
+  const span = document.createElement("span");
+  span.className = className;
+  span.textContent = text;
+  return span;
+}
+
+function errorBlock(className, error, source) {
+  const div = document.createElement("div");
+  div.className = `${className} folio-error`;
+  div.textContent = `${error?.message ?? error}\n\n${source}`;
+  return div;
+}
+
+// GitHub style: lower case, keep letters, digits, _ and -, spaces become -, duplicates get -1, -2, …
+function slug(text, seen) {
+  const base = text.trim().toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "").replace(/ /g, "-");
+  const n = seen.get(base) ?? 0;
+  seen.set(base, n + 1);
+  return n ? `${base}-${n}` : base;
+}
+
+const fileName = (src) => { try { return decodeURIComponent(src.split(/[?#]/)[0].split("/").pop()) || src; } catch { return src; } };
+const imageMissing = (img) => img.replaceWith(placeholder(`${t("imageMissing")}: ${fileName(img.dataset.folioSrc ?? img.getAttribute("src") ?? "")}`));
+
+// --- KaTeX ---
+const mathCache = new Map();
+function mathBlock(source) {
+  if (!mathCache.has(source)) {
+    let block;
+    try {
+      block = document.createElement("div");
+      block.className = "math";
+      katex.render(source, block, { displayMode: true, throwOnError: true });
+    } catch (e) { block = errorBlock("math", e, source); }
+    mathCache.set(source, block);
+  }
+  return mathCache.get(source).cloneNode(true);
+}
+
+// --- Mermaid ---
+const mermaidCache = new Map(); // theme + "\n" + source -> {svg} or {error}
+const mermaidRuns = new Set();
+let mermaidIds = 0;
+const theme = () => (dark.matches ? "dark" : "default");
+const mermaidKey = (source) => `${theme()}\n${source}`;
+
+function fillMermaid(block, result) {
+  block.removeAttribute("aria-busy");
+  block.className = result.error ? "mermaid folio-error" : "mermaid";
+  if (result.error) block.textContent = `${result.error}\n\n${block.dataset.source}`;
+  else block.innerHTML = result.svg;
+}
+
+async function renderMermaid(block) {
+  observer.unobserve(block);
+  const source = block.dataset.source;
+  const key = mermaidKey(source);
+  if (!mermaidCache.has(key)) {
+    await loadScript("vendor/mermaid/mermaid.min.js");
+    mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: theme() });
+    const id = `folio-mermaid-${++mermaidIds}`;
+    try { mermaidCache.set(key, { svg: (await mermaid.render(id, source)).svg }); }
+    catch (e) { mermaidCache.set(key, { error: e?.message ?? String(e) }); }
+    finally { document.getElementById(`d${id}`)?.remove(); }
+  }
+  // Theme may have changed meanwhile; the theme listener renders again.
+  if (key === mermaidKey(source)) fillMermaid(block, mermaidCache.get(key));
+}
+
+function queueMermaid(block) {
+  const run = renderMermaid(block).finally(() => mermaidRuns.delete(run));
+  mermaidRuns.add(run);
+  return run;
+}
+
+const observer = new IntersectionObserver((entries) => {
+  for (const e of entries) if (e.isIntersecting) queueMermaid(e.target);
+}, { rootMargin: "200px" });
+
+function mermaidBlock(source) {
+  const block = document.createElement("div");
+  block.dataset.source = source;
+  const cached = mermaidCache.get(mermaidKey(source));
+  if (cached) fillMermaid(block, cached);
+  else { block.className = "mermaid folio-loading"; block.setAttribute("aria-busy", "true"); }
+  return block;
+}
+
+function observePending() {
+  for (const block of doc.querySelectorAll(".mermaid.folio-loading")) observer.observe(block);
+}
+
+dark.addEventListener("change", () => {
+  for (const block of doc.querySelectorAll(".mermaid[data-source]")) block.replaceWith(mermaidBlock(block.dataset.source));
+  observePending();
+});
+
+// --- Preparation of the parsed HTML ---
+async function prepare(root) {
+  const seen = new Map();
+  for (const h of root.querySelectorAll("h1, h2, h3, h4, h5, h6")) if (!h.id) h.id = slug(h.textContent, seen);
+
+  for (const img of root.querySelectorAll("img")) {
+    const src = img.getAttribute("src") ?? "";
+    if (/^https?:/i.test(src)) { img.replaceWith(placeholder(`${t("remoteImage")}: ${src}`)); continue; }
+    img.dataset.folioSrc = src;
+    try { img.src = new URL(src, options.base).href; } catch { imageMissing(img); }
+  }
+
+  const codes = [];
+  for (const code of root.querySelectorAll("pre > code[class*='language-']")) {
+    const lang = [...code.classList].find((c) => c.startsWith("language-"))?.slice(9).toLowerCase();
+    const pre = code.parentElement;
+    if (lang === "math" || lang === "latex") pre.replaceWith(mathBlock(code.textContent));
+    else if (lang === "mermaid") pre.replaceWith(mermaidBlock(code.textContent));
+    else codes.push([code, lang]);
+  }
+  if (!codes.length) return;
+  try { await loadScript("vendor/highlight/highlight.min.js"); } catch { return; } // plain code still reads fine
+  for (const [code, lang] of codes) {
+    if (!hljs.getLanguage(lang)) continue;
+    code.innerHTML = hljs.highlight(code.textContent, { language: lang, ignoreIllegals: true }).value;
+    code.classList.add("hljs");
+  }
+}
+
+const twoFrames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+let renders = 0;
+// html: HTML from FolioCore. base: URL that relative image paths resolve against (folio://doc/<folder>/).
+// Resolves when the text is painted; diagrams follow when they become visible.
+async function folioRender(html, { base, strings, fontSize } = {}) {
+  const id = ++renders;
+  options = { base: base ?? document.baseURI, strings: { ...DEFAULT_STRINGS, ...strings } };
+  if (fontSize) folioSetFontSize(fontSize);
+  const template = document.createElement("template"); // inert: loads no images, runs nothing
+  template.innerHTML = html;
+  // The wrapper stays in the inert document, so images load only once morphdom moves them into #doc.
+  const next = template.content.ownerDocument.createElement("main");
+  next.append(template.content);
+  await prepare(next);
+  if (id !== renders) return; // a newer render has started
+  folioFindClear();
+  morphdom(doc, next, {
+    childrenOnly: true,
+    onBeforeElUpdated: (from, to) => !from.isEqualNode(to),
+  });
+  observePending();
+  await twoFrames();
+  post({ firstFrame: id });
+}
+
+// Images that fail to load become a placeholder with the file name (error does not bubble, so capture).
+doc.addEventListener("error", (e) => { if (e.target instanceof HTMLImageElement) imageMissing(e.target); }, true);
+
+doc.addEventListener("click", (e) => {
+  if (e.target instanceof HTMLInputElement && e.target.type === "checkbox") { e.preventDefault(); return; }
+  const a = e.target.closest?.("a[href]");
+  if (!a) return;
+  e.preventDefault();
+  const href = a.getAttribute("href");
+  if (href.startsWith("#")) {
+    let target;
+    try { target = document.getElementById(decodeURIComponent(href.slice(1))); } catch {}
+    target?.scrollIntoView();
+  } else {
+    post({ open: href });
+  }
+});
+
+// --- Find (CSS Custom Highlight API) ---
+let findRanges = [];
+let findIndex = -1;
+
+function showCurrent() {
+  const range = findRanges[findIndex];
+  if (!range) { CSS.highlights.delete("folio-find-current"); return; }
+  CSS.highlights.set("folio-find-current", new Highlight(range));
+  const r = range.getBoundingClientRect();
+  window.scrollBy({ top: r.top + r.height / 2 - innerHeight / 2 });
+}
+
+function folioFind(query) {
+  folioFindClear();
+  const needle = query.toLowerCase();
+  if (!needle) return { count: 0, index: -1 };
+  const walker = document.createTreeWalker(doc, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (n.parentElement.closest(".katex-mathml, style, script") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  // shortcut: matches within one text node only, and toLowerCase must keep the length; fine for prose.
+  for (let n; (n = walker.nextNode());) {
+    const hay = n.data.toLowerCase();
+    for (let i = hay.indexOf(needle); i !== -1; i = hay.indexOf(needle, i + needle.length)) {
+      const range = new Range();
+      range.setStart(n, i);
+      range.setEnd(n, i + needle.length);
+      findRanges.push(range);
+    }
+  }
+  if (!findRanges.length) return { count: 0, index: -1 };
+  CSS.highlights.set("folio-find", new Highlight(...findRanges));
+  findIndex = 0;
+  showCurrent();
+  return { count: findRanges.length, index: findIndex };
+}
+
+function folioFindNext(backwards = false) {
+  if (!findRanges.length) return { count: 0, index: -1 };
+  findIndex = (findIndex + (backwards ? -1 : 1) + findRanges.length) % findRanges.length;
+  showCurrent();
+  return { count: findRanges.length, index: findIndex };
+}
+
+function folioFindClear() {
+  findRanges = [];
+  findIndex = -1;
+  CSS.highlights.delete("folio-find");
+  CSS.highlights.delete("folio-find-current");
+}
+
+function folioSetFontSize(px) {
+  document.documentElement.style.setProperty("--folio-font-size", `${px}px`);
+}
+
+// Export: render every diagram, wait for running renders and for the images.
+async function folioPrepareExport() {
+  for (const block of doc.querySelectorAll(".mermaid.folio-loading")) queueMermaid(block);
+  while (mermaidRuns.size) await Promise.all(mermaidRuns);
+  await Promise.all([...doc.images].filter((img) => !img.complete).map((img) => new Promise((resolve) => {
+    img.addEventListener("load", resolve, { once: true });
+    img.addEventListener("error", resolve, { once: true });
+  })));
+}
+
+const folioExportBody = () => doc.innerHTML;
+
+post("ready");

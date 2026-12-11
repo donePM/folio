@@ -1,0 +1,105 @@
+:root {
+  color-scheme: light dark;
+  --accent: #B45309;
+  --fg: #1f2328;
+  --muted: #6e7781;
+  --bg: #ffffff;
+  --card: rgba(127, 127, 127, .06);
+  --line: rgba(127, 127, 127, .3);
+  --error: #b42318;
+}
+@media not print and (prefers-color-scheme: dark) {
+  :root {
+    --accent: #F59E0B;
+    --fg: #e6e6e6;
+    --muted: #8b8b8b;
+    --bg: #1c1c1e;
+    --card: rgba(255, 255, 255, .03);
+    --line: rgba(255, 255, 255, .14);
+    --error: #ff8a80;
+  }
+}
+
+html { background: var(--bg); color: var(--fg); }
+body { margin: 0; }
+#doc {
+  font: var(--folio-font-size, 15px)/1.6 -apple-system, BlinkMacSystemFont, sans-serif;
+  max-width: 46em;
+  margin: 0 auto;
+  padding: 2em 1.5em 4em;
+  overflow-wrap: break-word;
+}
+h1, h2, h3, h4, h5, h6 { line-height: 1.25; margin: 1.4em 0 .6em; }
+h1:first-child { margin-top: 0; }
+a { color: var(--accent); }
+img { max-width: 100%; }
+hr { border: 0; border-top: 1px solid var(--line); }
+blockquote { margin: 1em 0; padding: 0 1em; color: var(--muted); border-left: 3px solid var(--line); }
+
+code, pre { font: .87em/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
+:not(pre) > code { color: var(--accent); background: var(--card); border-radius: 4px; padding: .1em .35em; }
+pre { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .9em 1em; overflow-x: auto; }
+pre code.hljs { background: none; padding: 0; }
+
+/* Formula and diagram blocks as a card. */
+.math, .mermaid {
+  margin: 1em 0;
+  padding: 1em;
+  text-align: center;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: visible;
+}
+.math { overflow-x: auto; }
+.mermaid svg { max-width: 100%; height: auto; }
+
+/* Loading indicator while Mermaid renders. */
+.mermaid.folio-loading { min-height: 3em; display: flex; align-items: center; justify-content: center; }
+.mermaid.folio-loading::after {
+  content: "";
+  width: 1.1em; height: 1.1em;
+  border: 2px solid var(--line);
+  border-top-color: var(--muted);
+  border-radius: 50%;
+  animation: folio-spin .9s linear infinite;
+}
+@keyframes folio-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .mermaid.folio-loading::after { animation: none; border-color: var(--muted); }
+}
+
+table { border-collapse: collapse; margin: 1em 0; width: 100%; }
+th, td { padding: .55em .8em .55em 0; border-bottom: 1px solid var(--line); text-align: left; }
+th { font-weight: 600; }
+tr:last-child td { border-bottom: 0; }
+
+li:has(> input[type="checkbox"]) { list-style: none; margin-left: -1.3em; }
+input[type="checkbox"] { pointer-events: none; accent-color: var(--muted); margin-right: .5em; }
+li:has(> input[type="checkbox"]:checked) { color: var(--muted); text-decoration: line-through; }
+
+/* Placeholders (remote or missing image) and render errors. */
+.folio-placeholder {
+  display: inline-block;
+  padding: .4em .7em;
+  color: var(--muted);
+  border: 1px dashed var(--line);
+  border-radius: 6px;
+  font-size: .9em;
+}
+.folio-error {
+  color: var(--error);
+  text-align: left;
+  white-space: pre-wrap;
+  font: .87em/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+::highlight(folio-find) { background: rgba(245, 158, 11, .35); }
+::highlight(folio-find-current) { background: #F59E0B; color: #000; }
+
+@media print {
+  :root { color-scheme: light; }
+  html, #doc { background: #fff; color: #000; }
+  #doc { max-width: none; padding: 0; }
+  pre, .math, .mermaid, svg, table, tr, img { break-inside: avoid; }
+}
