@@ -118,7 +118,7 @@ final class WKFolioSchemeHandler: NSObject, WKURLSchemeHandler {
         await messages.ready()
         let html = markdown.replacingOccurrences(of: "&", with: "&amp;")
             .replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
-        _ = try await call("folioRender(html)", ["html": html])
+        _ = try await call("return await folioRender(html)", ["html": html])
     }
 }
 
@@ -131,11 +131,11 @@ struct WKView: NSViewRepresentable {
 @MainActor enum Pool {
     static var next: Slot?
     static var windows = 0
-    static func prewarm() { next = Slot() }
-    /// Hands out the warm slot and warms the next one right away.
+    static func prewarm() { if next == nil { next = Slot() } }
+    /// Hands out the warm slot; the next one is warmed after the first frame, so it stays out of the measured window.
     static func take() -> Slot {
         let slot = next ?? Slot()
-        next = Slot()
+        next = nil
         return slot
     }
 }
@@ -172,6 +172,7 @@ struct Viewer: View {
             signposter.emitEvent("firstFrame", "\(window)")
             print("S1 [\(engine)] window \(window): first frame \(ms(since: processStart)) ms after process start, "
                 + "\(ms(since: opened)) ms after window open")
+            Pool.prewarm()
         }
         self.slot = slot
         Task { do { try await slot.render(markdown: text) } catch { print("S2 [\(engine)] render failed: \(error)") } }
@@ -183,8 +184,12 @@ struct Viewer: View {
     let start = Date()
     let slot = Slot()
     // Without "ready" (CSP, missing file, scheme error) the test must fail instead of hanging.
-    Task { try? await Task.sleep(for: .seconds(10)); print("S2 [\(engine)] timeout: template sent no \"ready\""); exit(1) }
+    let timeout = Task {
+        do { try await Task.sleep(for: .seconds(10)) } catch { return }
+        print("S2 [\(engine)] timeout: template sent no \"ready\""); exit(1)
+    }
     await slot.messages.ready()
+    timeout.cancel()
     print("S2 [\(engine)] prewarm: template loaded via folio:// in \(ms(since: start)) ms")
     do {
         try await slot.render(markdown: "```math\nE = mc^2\n```\n")
