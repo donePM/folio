@@ -13,7 +13,7 @@ import FolioCore
     }
 }
 
-@MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
+@MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var themeObservation: NSKeyValueObservation?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
@@ -40,6 +40,17 @@ import FolioCore
     @objc func viewerZoomOut(_ sender: Any?) { setFontSize(ViewerSettings.zoomOut(ViewerSettings.fontSize())) }
     @objc func viewerActualSize(_ sender: Any?) { setFontSize(ViewerSettings.reset()) }
     private func setFontSize(_ size: Double) { UserDefaults.standard.set(size, forKey: ViewerSettings.fontSizeKey) }
+
+    /// Disables a zoom item that would not change the size (at 10 pt, 32 pt or 15 pt).
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        let size = ViewerSettings.fontSize()
+        switch item.action {
+        case #selector(viewerZoomIn(_:)): return ViewerSettings.zoomIn(size) != size
+        case #selector(viewerZoomOut(_:)): return ViewerSettings.zoomOut(size) != size
+        case #selector(viewerActualSize(_:)): return ViewerSettings.reset() != size
+        default: return true
+        }
+    }
 
     func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { false }
 }

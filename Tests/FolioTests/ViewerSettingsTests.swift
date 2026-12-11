@@ -15,7 +15,9 @@ import Testing
     }
 
     @Test func readsDefaults() throws {
-        let defaults = try #require(UserDefaults(suiteName: "folio-tests-\(UUID())"))
+        let suite = "folio-tests-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
         #expect(ViewerSettings.fontSize(defaults) == 15)
         #expect(ViewerSettings.theme(defaults) == .system)
         defaults.set(99.0, forKey: ViewerSettings.fontSizeKey)

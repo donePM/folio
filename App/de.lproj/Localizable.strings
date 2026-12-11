@@ -41,6 +41,7 @@
 /* Search (FR-1.11) */
 "Search" = "Suchen";
 "No matches" = "Keine Treffer";
+"Matches" = "Treffer";
 "%lld of %lld" = "%1$lld von %2$lld";
 
 /* Settings (FR-1.12, FR-1.22) */
