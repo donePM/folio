@@ -9,7 +9,7 @@ const IMAGE = /!\[([^\]\n]*)\]\(([^)\s]+)\)/g;
 const quote = (s) => s.replaceAll('"', "&quot;");
 const imagesToTags = (html) => html.replace(IMAGE, (_, alt, src) => `<img alt="${quote(alt)}" data-src="${quote(src)}">`);
 
-// shortcut: pipe tables by regex (header, separator, rows; no alignment, no escaped |); same upgrade as above.
+// shortcut: pipe tables by regex (header, separator, rows; no alignment, no escaped |), also inside code blocks; same upgrade as above.
 const TABLE = /^\|.*\|[ \t]*\n\|[-:| \t]+\|[ \t]*\n(?:\|.*\|[ \t]*(?:\n|$))*/gm;
 const cells = (line, tag) => line.trim().slice(1, -1).split("|").map((c) => `<${tag}>${c.trim()}</${tag}>`).join("");
 const tablesToTags = (html) => html.replace(TABLE, (block) => {
