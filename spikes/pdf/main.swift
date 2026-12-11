@@ -35,14 +35,22 @@ func fail(_ message: String) -> Never {
     exit(1)
 }
 
-/// Page indexes on which each marker occurs. A marker on two pages means its block was cut by a page break.
-func pages(of markers: [String], in document: PDFDocument) -> [String: [Int]] {
-    var found: [String: [Int]] = [:]
+/// Page indexes on which each marker occurs. Whitespace is collapsed, since PDF text breaks lines with "\n".
+func pages(of markers: [String], in document: PDFDocument) -> [String: Set<Int>] {
+    var found: [String: Set<Int>] = [:]
     for i in 0..<document.pageCount {
-        let text = document.page(at: i)?.string ?? ""
-        for m in markers where text.contains(m) { found[m, default: []].append(i) }
+        let text = (document.page(at: i)?.string ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        for m in markers where text.contains(m) { found[m, default: []].insert(i) }
     }
     return found
+}
+
+/// Groups whose markers span more than one page: such a block (table row, diagram) was cut by a page break.
+func splitGroups(_ groups: [String: [String]], _ found: [String: Set<Int>]) -> [String: [Int]] {
+    groups.compactMapValues { markers in
+        let pages = markers.reduce(into: Set<Int>()) { $0.formUnion(found[$1] ?? []) }
+        return pages.count > 1 ? pages.sorted() : nil
+    }
 }
 
 @MainActor func run() async throws {
@@ -90,16 +98,23 @@ func pages(of markers: [String], in document: PDFDocument) -> [String: [Int]] {
     }
 
     guard let document = PDFDocument(url: pdf) else { fail("no PDF at \(pdf.path)") }
-    let rows = (1...220).map { String(format: "R%03d Ende", $0) }
-    let nodes = (1...3).flatMap { d in (1...10).map { String(format: "Diagramm %d Knoten %02d", d, $0) } }
-    let found = pages(of: rows + nodes, in: document)
-    let missing = (rows + nodes).filter { found[$0] == nil }
-    let split = (rows + nodes).filter { (found[$0]?.count ?? 0) > 1 }
+    // A row is cut when its start ("Zeile R001") and its end ("R001 Ende") land on different pages,
+    // a diagram when its first and last nodes do.
+    var groups: [String: [String]] = [:]
+    for r in 1...220 { groups[String(format: "R%03d", r)] = [String(format: "Zeile R%03d", r), String(format: "R%03d Ende", r)] }
+    for d in 1...3 { groups["Diagramm \(d)"] = (1...10).map { String(format: "Diagramm %d Knoten %02d", d, $0) } }
+    let markers = groups.values.flatMap { $0 }
+    let found = pages(of: markers, in: document)
+    let missing = markers.filter { found[$0] == nil }.sorted()
+    let split = splitGroups(groups, found)
     print("S6 pages \(document.pageCount), svgs \(svgs), missing \(missing.count), split \(split.count)")
-    for m in split { print("  split: \(m) on pages \(found[m]!.map { $0 + 1 })") }
+    for (g, p) in split.sorted(by: { $0.key < $1.key }) { print("  split: \(g) on pages \(p.map { $0 + 1 })") }
     for m in missing.prefix(10) { print("  missing: \(m)") }
     exit(split.isEmpty && missing.isEmpty ? 0 : 2)
 }
+
+// Self-check of the split logic without WebKit.
+assert(splitGroups(["a": ["x", "y"], "b": ["z"]], ["x": [0], "y": [1], "z": [2, 2]]) == ["a": [0, 1]])
 
 let app = NSApplication.shared
 app.setActivationPolicy(.prohibited)
