@@ -1,9 +1,10 @@
 name: CI
 
+# Paused: the GitHub Actions minutes run out. Only a manual run starts it; the factory checks locally.
 on:
-  pull_request:
-  push:
-    branches: [main]
+  # pull_request:
+  # push:
+  #   branches: [main]
   workflow_dispatch:
 
 permissions:
