@@ -9,6 +9,14 @@ const IMAGE = /!\[([^\]\n]*)\]\(([^)\s]+)\)/g;
 const quote = (s) => s.replaceAll('"', "&quot;");
 const imagesToTags = (html) => html.replace(IMAGE, (_, alt, src) => `<img alt="${quote(alt)}" data-src="${quote(src)}">`);
 
+// shortcut: pipe tables by regex (header, separator, rows; no alignment, no escaped |); same upgrade as above.
+const TABLE = /^\|.*\|[ \t]*\n\|[-:| \t]+\|[ \t]*\n(?:\|.*\|[ \t]*(?:\n|$))*/gm;
+const cells = (line, tag) => line.trim().slice(1, -1).split("|").map((c) => `<${tag}>${c.trim()}</${tag}>`).join("");
+const tablesToTags = (html) => html.replace(TABLE, (block) => {
+  const [head, , ...rows] = block.trimEnd().split("\n");
+  return `<table><thead><tr>${cells(head, "th")}</tr></thead><tbody>${rows.map((r) => `<tr>${cells(r, "td")}</tr>`).join("")}</tbody></table>`;
+});
+
 let mermaidLoad;
 function loadMermaid() {
   return mermaidLoad ??= new Promise((resolve, reject) => {
@@ -31,7 +39,7 @@ let renders = 0;
 async function folioRender(html, base = document.baseURI) {
   const id = ++renders;
   const doc = document.getElementById("doc");
-  doc.innerHTML = imagesToTags(fencesToCode(html));
+  doc.innerHTML = imagesToTags(tablesToTags(fencesToCode(html)));
 
   // Plan B of S4: a placeholder with the file name when the image cannot be read.
   for (const img of doc.querySelectorAll("img[data-src]")) {
