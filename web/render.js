@@ -274,10 +274,11 @@ async function folioRender(html, { base, strings, fontSize, lang } = {}) {
 doc.addEventListener("error", (e) => { if (e.target instanceof HTMLImageElement) imageMissing(e.target); }, true);
 
 // Only web and mail links and relative Markdown files go to Swift; everything else is dropped.
+// Relative ones must stay in the document's protocol and host: "//host/x.md" or "\\host\x.md" is a network path.
 const openable = (href) => {
   const scheme = urlScheme(href);
   return scheme === "http" || scheme === "https" || scheme === "mailto"
-    || (scheme === undefined && /\.(md|markdown)$/i.test(href.split(/[?#]/)[0]));
+    || (scheme === undefined && /\.(md|markdown)$/i.test(href.split(/[?#]/)[0]) && localUrl(href));
 };
 
 doc.addEventListener("click", (e) => {
