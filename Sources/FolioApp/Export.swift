@@ -16,7 +16,7 @@ import UniformTypeIdentifiers
             let css: [(media: String?, text: String)] = [
                 (nil, try read("vendor/katex/katex.min.css")),
                 ("print, (prefers-color-scheme: light)", try read("vendor/highlight/github.min.css")),
-                ("not print and (prefers-color-scheme: dark)", try read("vendor/highlight/github-dark.min.css")),
+                ("screen and (prefers-color-scheme: dark)", try read("vendor/highlight/github-dark.min.css")),
                 (nil, try read("folio.css")),
             ]
             let (body, lang) = try await viewer.exportBody()
