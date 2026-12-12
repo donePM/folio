@@ -373,10 +373,8 @@ async function folioPrepareExport() {
   refreshMermaid();
   await Promise.all([...doc.querySelectorAll(".mermaid[data-source]")].map(renderMermaid));
   // doc is an element, not a document: it has no .images. The timeout keeps an image that never settles from blocking the export.
-  const images = Promise.all([...doc.querySelectorAll("img")].filter((img) => !img.complete).map((img) => new Promise((resolve) => {
-    img.addEventListener("load", resolve, { once: true });
-    img.addEventListener("error", resolve, { once: true });
-  })));
+  // decode() also rejects for an image that already failed: WebKit sets complete before it fires the error event.
+  const images = Promise.all([...doc.querySelectorAll("img")].map((img) => img.decode().catch(() => { if (img.isConnected) imageMissing(img); })));
   await Promise.race([images, new Promise((resolve) => setTimeout(resolve, 5000))]);
 }
 
