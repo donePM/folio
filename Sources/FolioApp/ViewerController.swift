@@ -56,6 +56,8 @@ final class ViewerController: NSViewController, WKNavigationDelegate {
 
     override func loadView() { view = web }
 
+    private var rendering: Task<Void, Never>?
+
     func show(_ doc: RenderedDocument, fileURL: URL) {
         if content == nil { signpost = signposter.beginInterval("window", id: signposter.makeSignpostID()) }
         content = (doc, fileURL)
@@ -66,9 +68,14 @@ final class ViewerController: NSViewController, WKNavigationDelegate {
         guard isReady, let (doc, fileURL) = content else { return }
         let (html, shared) = Viewer.renderArguments(doc, fileURL: fileURL)
         let options = shared.merging(["fontSize": ViewerSettings.fontSize()]) { $1 }
-        web.callAsyncJavaScript("await folioRender(html, options); return null", arguments: ["html": html, "options": options],
-                                in: nil, in: .page, completionHandler: nil)
+        rendering = Task { [web] in
+            _ = try? await web.callAsyncJavaScript("await folioRender(html, options); return null",
+                                                   arguments: ["html": html, "options": options], contentWorld: .page)
+        }
     }
+
+    /// Waits for the last render; export and print call it so they never take an older page.
+    func renderDone() async { await rendering?.value }
 
     // FR-1.11: the search runs in render.js and highlights with CSS.highlights.
     func find(_ query: String, done: @escaping (_ count: Int, _ index: Int) -> Void) {

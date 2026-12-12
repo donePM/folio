@@ -47,7 +47,8 @@ final class LineNumberRuler: NSRulerView {
         let width = ceil(("8" as NSString).size(withAttributes: attributes).width * CGFloat(max(digits, 2))) + 16
         if ruleThickness != width { ruleThickness = width }
 
-        let visible = textView.visibleRect
+        // The layout manager works in container coordinates, shifted by the inset.
+        let visible = textView.visibleRect.offsetBy(dx: -textView.textContainerOrigin.x, dy: -textView.textContainerOrigin.y)
         let glyphs = layout.glyphRange(forBoundingRect: visible, in: container)
         let chars = layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
         let origin = convert(NSPoint.zero, from: textView).y + textView.textContainerOrigin.y

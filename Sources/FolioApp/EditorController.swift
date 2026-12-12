@@ -7,7 +7,7 @@ final class EditorController: NSViewController, NSTextViewDelegate {
     /// Reports every user edit with the new text.
     var onChange: ((String) -> Void)?
     // Own undo stack: the document's one would mark it edited, but saving only comes with FR-1.5B.
-    private let undo = UndoManager()
+    let undo = UndoManager()
     private var observations: [NSKeyValueObservation] = []
 
     override func loadView() {
@@ -55,12 +55,14 @@ final class EditorController: NSViewController, NSTextViewDelegate {
         (view as? NSScrollView)?.verticalRulerView?.needsDisplay = true
     }
 
-    /// Shows the source; nil (invalid UTF-8) leaves the editor empty and read only.
+    /// Shows the source; nil (invalid UTF-8) shows the viewer's explanation, read only (WCAG 3.3.1).
     /// Keeps undo and cursor when the text did not change (a reload of the same content).
     func show(_ text: String?) {
         textView.isEditable = text != nil
-        guard textView.string != text ?? "" else { return }
-        textView.string = text ?? ""
+        let shown = text ?? String(localized: "This file is not valid UTF-8. Folio shows it once it is saved as UTF-8.")
+        guard textView.string != shown else { return }
+        textView.string = shown
+        textView.textColor = text == nil ? .secondaryLabelColor : .textColor
         undo.removeAllActions() // the old steps refer to the replaced text
         ((view as? NSScrollView)?.verticalRulerView as? LineNumberRuler)?.invalidateLines() // no didChange for code edits
     }

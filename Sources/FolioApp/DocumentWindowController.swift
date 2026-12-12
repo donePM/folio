@@ -3,7 +3,7 @@ import FolioCore
 import SwiftUI
 
 /// One window per file (FR-1.4): viewer or editor left (FR-1.9), frontmatter sidebar right (FR-1.20).
-final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSMenuItemValidation, NSSearchFieldDelegate {
+final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSMenuItemValidation, NSSearchFieldDelegate, NSWindowDelegate {
     private static let sidebarKey = "sidebarVisible"
     private static let sidebarItem = NSToolbarItem.Identifier("sidebar")
     private static let searchItem = NSToolbarItem.Identifier("search")
@@ -81,6 +81,7 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
         toolbar.displayMode = .iconOnly
         toolbar.centeredItemIdentifiers = [Self.modeItem] // as in docs/mockups/editor.png
         window.toolbar = toolbar
+        window.delegate = self
         applyMode()
         window.initialFirstResponder = mode == .editor ? editor.textView : viewer.view
     }
@@ -137,9 +138,19 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
         }
         guard next != mode else { return }
         mode = next
-        if mode == .viewer { update() } // shows the edits
+        if mode == .viewer { renderEdits() }
         applyMode()
         window?.makeFirstResponder(mode == .editor ? editor.textView : viewer.view)
+    }
+
+    /// Renders the viewer only if the editor changed the text, so a viewer search survives a plain switch.
+    private func renderEdits() {
+        if (document as? MarkdownDocument)?.hasUnrenderedEdits == true { update() }
+    }
+
+    /// Cmd+Z reaches NSWindow.undo:, which asks here: the editor's own stack, none in the viewer.
+    func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {
+        mode == .editor ? editor.undo : nil
     }
 
     private func applyMode() {
@@ -164,17 +175,20 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
 
     @objc func exportHTML(_ sender: Any?) {
         guard let doc = document as? MarkdownDocument, let url = doc.fileURL, let window else { return }
-        Task { await Export.html(viewer, title: doc.displayName, source: url, window: window) }
+        renderEdits()
+        Task { await viewer.renderDone(); await Export.html(viewer, title: doc.displayName, source: url, window: window) }
     }
 
     @objc func exportPDF(_ sender: Any?) {
         guard let url = (document as? MarkdownDocument)?.fileURL, let window else { return }
-        Task { await Export.pdf(viewer, source: url, window: window) }
+        renderEdits()
+        Task { await viewer.renderDone(); await Export.pdf(viewer, source: url, window: window) }
     }
 
     @objc func printDocument(_ sender: Any?) {
         guard let window else { return }
-        Task { await Export.print(viewer, window: window) }
+        renderEdits()
+        Task { await viewer.renderDone(); await Export.print(viewer, window: window) }
     }
 
     // MARK: Search (FR-1.11)

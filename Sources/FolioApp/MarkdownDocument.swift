@@ -4,11 +4,14 @@ import FolioCore
 /// A Markdown file, read only (v0). The class name is referenced by NSDocumentClass in Info.plist.
 @objc(MarkdownDocument) final class MarkdownDocument: NSDocument {
     private var cached = Document.render(data: Data())
-    private var edited = false
+    /// Edits since the last render; the viewer only needs a new render then.
+    private(set) var hasUnrenderedEdits = false
+    /// Edits not on disk; while true, a change of the file on disk does not replace them.
+    private var hasLocalEdits = false
     /// Rendered on demand after an edit, so typing does not pay for a render per keystroke (NFR-2).
     var rendered: RenderedDocument {
-        if edited, let source { cached = Document.render(data: Data(source.utf8)) }
-        edited = false
+        if hasUnrenderedEdits, let source { cached = Document.render(data: Data(source.utf8)) }
+        hasUnrenderedEdits = false
         return cached
     }
     /// The source text for the editor; nil if the file is not valid UTF-8 (the editor then stays read only).
@@ -40,7 +43,8 @@ import FolioCore
         MainActor.assumeIsolated {
             cached = doc
             source = text
-            edited = false
+            hasUnrenderedEdits = false
+            hasLocalEdits = false
             controllers.forEach { $0.update() }
         }
     }
@@ -48,7 +52,8 @@ import FolioCore
     // shortcut: edits live only in memory, saving comes with FR-1.3B/1.5B
     func edit(_ text: String) {
         source = text
-        edited = true
+        hasUnrenderedEdits = true
+        hasLocalEdits = true
     }
 
     override func makeWindowControllers() {
@@ -71,12 +76,13 @@ import FolioCore
     // shortcut: stats the file on the main thread; a hanging mount stalls the UI, move off main if that shows up.
     private func reloadIfChanged() {
         guard let url = fileURL, let type = fileType else { return }
-        // v0 has no local edits, so the file on disk always wins. v1 (editor) must ask which version applies.
+        // Without local edits the file on disk wins. With them the edits stay, so a change on disk never deletes typing.
+        // shortcut: the disk version is ignored while there are local edits, ask which version applies with FR-1.5B.
         // On failure (file mid-save) the old date stays, so the next poll tries again.
         do {
             let date = try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
             if date != fileModificationDate {
-                try revert(toContentsOf: url, ofType: type)
+                if !hasLocalEdits { try revert(toContentsOf: url, ofType: type) }
                 fileModificationDate = date
             }
             failures = 0
