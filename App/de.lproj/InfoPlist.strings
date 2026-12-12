@@ -1,0 +1,2 @@
+/* German Info.plist strings; the About panel shows NSHumanReadableCopyright. */
+"NSHumanReadableCopyright" = "Ein Produkt von donePM, entwickelt von Robert Kummer.\n© 2026 Robert Kummer";
