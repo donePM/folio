@@ -79,10 +79,12 @@ final class ViewerController: NSViewController, WKNavigationDelegate {
         call("return folioFindNext(b)", ["b": backwards], done)
     }
 
-    func clearFind() { call("folioFindClear(); return null") }
+    func clearFind() { call("folioFindClear()") }
 
     private func call(_ js: String, _ args: [String: Any] = [:], _ done: ((Int, Int) -> Void)? = nil) {
         guard isReady else { done?(0, -1); return }
+        // An undefined result fails as "A JavaScript exception occurred" on macOS 26 (see prepareExport).
+        let js = js.hasPrefix("return ") ? js : js + "; return null"
         web.callAsyncJavaScript(js, arguments: args, in: nil, in: .page) { result in
             let r = (try? result.get()) as? [String: Any]
             done?(r?["count"] as? Int ?? 0, r?["index"] as? Int ?? -1)
@@ -97,7 +99,7 @@ final class ViewerController: NSViewController, WKNavigationDelegate {
         _ = try await web.callAsyncJavaScript("await folioPrepareExport(); return null", contentWorld: .page)
     }
 
-    func endExport() { call("folioEndExport(); return null") }
+    func endExport() { call("folioEndExport()") }
 
     func exportBody() async throws -> (body: String, lang: String) {
         defer { endExport() } // prepareExport() switches to light before it can throw
