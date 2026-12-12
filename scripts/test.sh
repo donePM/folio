@@ -5,6 +5,8 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 export SDKROOT="${SDKROOT:-/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk}"
+# The compiler runs the macro plugin server under sandbox-exec, which fails inside another sandbox.
+[[ " $* " == *" --disable-sandbox "* ]] && set -- "$@" -Xswiftc -disable-sandbox
 
 run() { swift test "$@" 2>&1 | tee .test.log | grep -E "^(✔|✘|Test run)|error: " ; }
 
