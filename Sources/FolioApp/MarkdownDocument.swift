@@ -3,7 +3,16 @@ import FolioCore
 
 /// A Markdown file, read only (v0). The class name is referenced by NSDocumentClass in Info.plist.
 @objc(MarkdownDocument) final class MarkdownDocument: NSDocument {
-    private(set) var rendered = Document.render(data: Data())
+    private var cached = Document.render(data: Data())
+    private var edited = false
+    /// Rendered on demand after an edit, so typing does not pay for a render per keystroke (NFR-2).
+    var rendered: RenderedDocument {
+        if edited, let source { cached = Document.render(data: Data(source.utf8)) }
+        edited = false
+        return cached
+    }
+    /// The source text for the editor; nil if the file is not valid UTF-8 (the editor then stays read only).
+    private(set) var source: String? = ""
     private var poll: Timer?
     /// Failed polls in a row; one is a save in progress, two mean the file is gone or unreadable.
     private var failures = 0 {
@@ -26,11 +35,20 @@ import FolioCore
 
     override func read(from data: Data, ofType typeName: String) throws {
         let doc = Document.render(data: data)
+        let text = TextDecoding.decodeUTF8(data)
         // Reads happen on the main thread: canConcurrentlyReadDocuments(ofType:) stays false.
         MainActor.assumeIsolated {
-            rendered = doc
+            cached = doc
+            source = text
+            edited = false
             controllers.forEach { $0.update() }
         }
+    }
+
+    // shortcut: edits live only in memory, saving comes with FR-1.3B/1.5B
+    func edit(_ text: String) {
+        source = text
+        edited = true
     }
 
     override func makeWindowControllers() {

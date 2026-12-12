@@ -62,3 +62,16 @@
 "Export as HTML…" = "Als HTML exportieren …";
 "Export as PDF…" = "Als PDF exportieren …";
 "Print…" = "Drucken …";
+
+/* Editor (FR-1.9, FR-1.10) */
+"Mode" = "Modus";
+"Source" = "Quelltext";
+"Undo" = "Widerrufen";
+"Redo" = "Wiederholen";
+"Cut" = "Ausschneiden";
+"Paste" = "Einsetzen";
+"Find" = "Suchen";
+"Find and Replace…" = "Suchen und ersetzen …";
+"Spelling and Grammar" = "Rechtschreibung und Grammatik";
+"Show Spelling and Grammar" = "Rechtschreibung und Grammatik einblenden";
+"Check Spelling While Typing" = "Während der Texteingabe prüfen";

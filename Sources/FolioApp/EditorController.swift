@@ -1,0 +1,71 @@
+import AppKit
+import FolioCore
+
+/// The source editor (FR-1.10): NSTextView with TextKit 1 for undo, find bar, spelling, IME and dictation.
+final class EditorController: NSViewController, NSTextViewDelegate {
+    let textView = NSTextView(usingTextLayoutManager: false)
+    /// Reports every user edit with the new text.
+    var onChange: ((String) -> Void)?
+    // Own undo stack: the document's one would mark it edited, but saving only comes with FR-1.5B.
+    private let undo = UndoManager()
+    private var observations: [NSKeyValueObservation] = []
+
+    override func loadView() {
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 800, height: 750))
+        scroll.hasVerticalScroller = true
+        scroll.borderType = .noBorder
+        textView.frame = scroll.contentView.bounds
+        textView.autoresizingMask = [.width]
+        textView.isVerticallyResizable = true
+        textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        textView.textContainer?.widthTracksTextView = true
+        textView.textContainerInset = NSSize(width: 8, height: 12)
+        textView.isRichText = false
+        textView.importsGraphics = false
+        textView.allowsUndo = true
+        textView.usesFindBar = true
+        textView.isIncrementalSearchingEnabled = true
+        textView.isContinuousSpellCheckingEnabled = true
+        // Markdown source: no smart quotes, dashes or text replacements.
+        textView.isAutomaticQuoteSubstitutionEnabled = false
+        textView.isAutomaticDashSubstitutionEnabled = false
+        textView.isAutomaticTextReplacementEnabled = false
+        textView.isEditable = false // until a document with valid UTF-8 arrives
+        textView.delegate = self
+        textView.setAccessibilityLabel(String(localized: "Source"))
+        scroll.documentView = textView
+        scroll.verticalRulerView = LineNumberRuler(textView: textView)
+        scroll.hasVerticalRuler = true
+        view = scroll
+        applySettings()
+        // FR-1.10, FR-1.12: a change in the settings or a zoom in any window applies to all windows at once.
+        observations = [
+            UserDefaults.standard.observe(\.editorFontSize) { [weak self] _, _ in
+                Task { @MainActor in self?.applySettings() }
+            },
+            UserDefaults.standard.observe(\.editorLineNumbers) { [weak self] _, _ in
+                Task { @MainActor in self?.applySettings() }
+            },
+        ]
+    }
+
+    private func applySettings() {
+        textView.font = .monospacedSystemFont(ofSize: EditorSettings.fontSize(), weight: .regular)
+        (view as? NSScrollView)?.rulersVisible = EditorSettings.showsLineNumbers()
+        (view as? NSScrollView)?.verticalRulerView?.needsDisplay = true
+    }
+
+    /// Shows the source; nil (invalid UTF-8) leaves the editor empty and read only.
+    /// Keeps undo and cursor when the text did not change (a reload of the same content).
+    func show(_ text: String?) {
+        textView.isEditable = text != nil
+        guard textView.string != text ?? "" else { return }
+        textView.string = text ?? ""
+        undo.removeAllActions() // the old steps refer to the replaced text
+        ((view as? NSScrollView)?.verticalRulerView as? LineNumberRuler)?.invalidateLines() // no didChange for code edits
+    }
+
+    func undoManager(for view: NSTextView) -> UndoManager? { undo }
+
+    func textDidChange(_ notification: Notification) { onChange?(textView.string) }
+}

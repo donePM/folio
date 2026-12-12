@@ -35,19 +35,26 @@ import FolioCore
 
     @objc func showSettings(_ sender: Any?) { SettingsWindow.show() }
 
-    // FR-1.12: written to UserDefaults; every ViewerController observes the key.
-    @objc func viewerZoomIn(_ sender: Any?) { setFontSize(ViewerSettings.zoomIn(ViewerSettings.fontSize())) }
-    @objc func viewerZoomOut(_ sender: Any?) { setFontSize(ViewerSettings.zoomOut(ViewerSettings.fontSize())) }
-    @objc func viewerActualSize(_ sender: Any?) { setFontSize(ViewerSettings.reset()) }
-    private func setFontSize(_ size: Double) { UserDefaults.standard.set(size, forKey: ViewerSettings.fontSizeKey) }
+    // FR-1.12: written to UserDefaults; every ViewerController and EditorController observes its key.
+    // The key window's mode picks the size: viewer and editor zoom separately.
+    @objc func viewerZoomIn(_ sender: Any?) { setFontSize(ViewerSettings.zoomIn(activeFontSize.size)) }
+    @objc func viewerZoomOut(_ sender: Any?) { setFontSize(ViewerSettings.zoomOut(activeFontSize.size)) }
+    @objc func viewerActualSize(_ sender: Any?) { setFontSize(activeFontSize.reset) }
+    private func setFontSize(_ size: Double) { UserDefaults.standard.set(size, forKey: activeFontSize.key) }
 
-    /// Disables a zoom item that would not change the size (at 10 pt, 32 pt or 15 pt).
+    private var activeFontSize: (key: String, size: Double, reset: Double) {
+        (NSApp.keyWindow?.windowController as? DocumentWindowController)?.mode == .editor
+            ? (EditorSettings.fontSizeKey, EditorSettings.fontSize(), EditorSettings.reset())
+            : (ViewerSettings.fontSizeKey, ViewerSettings.fontSize(), ViewerSettings.reset())
+    }
+
+    /// Disables a zoom item that would not change the size (at 10 pt, 32 pt or the default).
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        let size = ViewerSettings.fontSize()
+        let (_, size, reset) = activeFontSize
         switch item.action {
         case #selector(viewerZoomIn(_:)): return ViewerSettings.zoomIn(size) != size
         case #selector(viewerZoomOut(_:)): return ViewerSettings.zoomOut(size) != size
-        case #selector(viewerActualSize(_:)): return ViewerSettings.reset() != size
+        case #selector(viewerActualSize(_:)): return reset != size
         default: return true
         }
     }
@@ -115,15 +122,30 @@ import FolioCore
             item(String(localized: "Close"), #selector(NSWindow.performClose(_:)), "w"),
             .separator(),
         ] + DocumentWindowController.exportItems()),
+        // TextEdit's Edit menu (FR-1.10); macOS appends Start Dictation and Emoji & Symbols itself.
         menu(String(localized: "Edit"), [
+            item(String(localized: "Undo"), Selector(("undo:")), "z"),
+            item(String(localized: "Redo"), Selector(("redo:")), "z", [.command, .shift]),
+            .separator(),
+            item(String(localized: "Cut"), #selector(NSText.cut(_:)), "x"),
             item(String(localized: "Copy"), #selector(NSText.copy(_:)), "c"),
+            item(String(localized: "Paste"), #selector(NSText.paste(_:)), "v"),
             item(String(localized: "Select All"), #selector(NSText.selectAll(_:)), "a"),
             .separator(),
-            item(String(localized: "Find…"), #selector(DocumentWindowController.showFind(_:)), "f"),
-            item(String(localized: "Find Next"), #selector(DocumentWindowController.findNextMatch(_:)), "g"),
-            item(String(localized: "Find Previous"), #selector(DocumentWindowController.findPreviousMatch(_:)), "g", [.command, .shift]),
+            menu(String(localized: "Find"), [
+                item(String(localized: "Find…"), #selector(DocumentWindowController.showFind(_:)), "f"),
+                item(String(localized: "Find and Replace…"), #selector(DocumentWindowController.showReplace(_:)), "f", [.command, .option]),
+                item(String(localized: "Find Next"), #selector(DocumentWindowController.findNextMatch(_:)), "g"),
+                item(String(localized: "Find Previous"), #selector(DocumentWindowController.findPreviousMatch(_:)), "g", [.command, .shift]),
+            ]),
+            menu(String(localized: "Spelling and Grammar"), [
+                item(String(localized: "Show Spelling and Grammar"), #selector(NSText.showGuessPanel(_:)), ":"),
+                item(String(localized: "Check Spelling While Typing"), #selector(NSTextView.toggleContinuousSpellChecking(_:))),
+            ]),
         ]),
         menu(String(localized: "View"), [
+            item(String(localized: "Editor"), #selector(DocumentWindowController.toggleEditor(_:)), "e"),
+            .separator(),
             item(String(localized: "Show/Hide Sidebar"), #selector(DocumentWindowController.toggleFrontmatter(_:)), "s", [.command, .control]),
             .separator(),
             item(String(localized: "Zoom In"), #selector(AppDelegate.viewerZoomIn(_:)), "+"),

@@ -2,15 +2,20 @@ import AppKit
 import FolioCore
 import SwiftUI
 
-/// One window per file (FR-1.4): viewer left, frontmatter sidebar right (FR-1.20).
+/// One window per file (FR-1.4): viewer or editor left (FR-1.9), frontmatter sidebar right (FR-1.20).
 final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSMenuItemValidation, NSSearchFieldDelegate {
     private static let sidebarKey = "sidebarVisible"
     private static let sidebarItem = NSToolbarItem.Identifier("sidebar")
     private static let searchItem = NSToolbarItem.Identifier("search")
     private static let matchesItem = NSToolbarItem.Identifier("matches")
     private static let shareItem = NSToolbarItem.Identifier("share")
+    private static let modeItem = NSToolbarItem.Identifier("mode")
 
     private let viewer = ViewerPool.take()
+    private let editor = EditorController()
+    private(set) var mode = EditorSettings.startMode() // FR-1.8B
+    private let modeControl = NSSegmentedControl(labels: [String(localized: "Viewer"), String(localized: "Editor")],
+                                                 trackingMode: .selectOne, target: nil, action: nil)
     private let model = SidebarModel()
     private let inspector: NSSplitViewItem
     private let toggle = NSButton()
@@ -29,8 +34,17 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
         inspector.minimumThickness = 220
         inspector.maximumThickness = 420
         sidebar.view.frame.size.width = 280
+        // Viewer and editor both stay loaded, only one is visible: the switch needs no reload (FR-1.9, NFR-1).
+        let content = NSViewController()
+        content.view = NSView(frame: NSRect(x: 0, y: 0, width: 800, height: 750))
+        for child in [viewer, editor] as [NSViewController] {
+            content.addChild(child)
+            child.view.frame = content.view.bounds
+            child.view.autoresizingMask = [.width, .height]
+            content.view.addSubview(child.view)
+        }
         let split = NSSplitViewController()
-        split.addSplitViewItem(NSSplitViewItem(viewController: viewer))
+        split.addSplitViewItem(NSSplitViewItem(viewController: content))
         split.addSplitViewItem(inspector)
 
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 750),
@@ -57,10 +71,18 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
         search.label = String(localized: "Search")
         matches.textColor = .secondaryLabelColor
         matches.setAccessibilityElement(false) // VoiceOver gets the announcement instead
+        modeControl.target = self
+        modeControl.action = #selector(toggleEditor(_:))
+        modeControl.toolTip = "⌘E"
+        modeControl.setAccessibilityLabel(String(localized: "Mode"))
+        editor.onChange = { [weak self] in (self?.document as? MarkdownDocument)?.edit($0) }
         let toolbar = NSToolbar(identifier: "viewer")
         toolbar.delegate = self
         toolbar.displayMode = .iconOnly
+        toolbar.centeredItemIdentifiers = [Self.modeItem] // as in docs/mockups/editor.png
         window.toolbar = toolbar
+        applyMode()
+        window.initialFirstResponder = mode == .editor ? editor.textView : viewer.view
     }
 
     required init?(coder: NSCoder) { fatalError("no nib") }
@@ -75,6 +97,7 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
         showAvailability()
         viewer.show(doc.rendered, fileURL: url)
         showMatches(nil) // the render removes the highlights
+        editor.show(doc.source)
         model.frontmatter = doc.rendered.frontmatter
         applySidebar(animated: false)
     }
@@ -104,6 +127,31 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
         toggle.contentTintColor = show ? .folioAccent : nil
     }
 
+    // MARK: Viewer and editor (FR-1.9)
+
+    @objc func toggleEditor(_ sender: Any?) {
+        let next: EditorSettings.Mode = if let control = sender as? NSSegmentedControl {
+            control.selectedSegment == 1 ? .editor : .viewer
+        } else {
+            mode == .viewer ? .editor : .viewer
+        }
+        guard next != mode else { return }
+        mode = next
+        if mode == .viewer { update() } // shows the edits
+        applyMode()
+        window?.makeFirstResponder(mode == .editor ? editor.textView : viewer.view)
+    }
+
+    private func applyMode() {
+        let editing = mode == .editor
+        viewer.view.isHidden = editing
+        editor.view.isHidden = !editing
+        modeControl.selectedSegment = editing ? 1 : 0
+        // The viewer search lives in the toolbar; the editor has its own find bar.
+        search.isHidden = editing
+        matches.isHidden = editing
+    }
+
     // MARK: Export (FR-1.23, FR-1.24)
 
     static func exportItems() -> [NSMenuItem] {
@@ -131,9 +179,19 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
 
     // MARK: Search (FR-1.11)
 
-    @objc func showFind(_ sender: Any?) { search.beginSearchInteraction() }
-    @objc func findNextMatch(_ sender: Any?) { step(backwards: false) }
-    @objc func findPreviousMatch(_ sender: Any?) { step(backwards: true) }
+    @objc func showFind(_ sender: Any?) {
+        mode == .editor ? editorFind(.showFindInterface) : search.beginSearchInteraction()
+    }
+    @objc func findNextMatch(_ sender: Any?) { mode == .editor ? editorFind(.nextMatch) : step(backwards: false) }
+    @objc func findPreviousMatch(_ sender: Any?) { mode == .editor ? editorFind(.previousMatch) : step(backwards: true) }
+    @objc func showReplace(_ sender: Any?) { editorFind(.showReplaceInterface) }
+
+    /// The editor's find bar (NSTextFinder) reads the action from the sender's tag.
+    private func editorFind(_ action: NSTextFinder.Action) {
+        let sender = NSMenuItem()
+        sender.tag = action.rawValue
+        editor.textView.performTextFinderAction(sender)
+    }
 
     /// Incremental while typing: visible count and a quiet announcement, no beep.
     @objc private func searchChanged(_ field: NSSearchField) {
@@ -192,6 +250,11 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
         switch item.action {
         case #selector(exportHTML(_:)), #selector(exportPDF(_:)), #selector(printDocument(_:)):
             return document is MarkdownDocument // the empty launch window has nothing to export
+        case #selector(toggleEditor(_:)):
+            item.state = mode == .editor ? .on : .off
+            return true
+        case #selector(showReplace(_:)):
+            return mode == .editor && editor.textView.isEditable
         case #selector(toggleFrontmatter(_:)): break
         default: return true
         }
@@ -200,7 +263,7 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.flexibleSpace, Self.matchesItem, Self.searchItem, Self.shareItem, Self.sidebarItem]
+        [Self.modeItem, .flexibleSpace, Self.matchesItem, Self.searchItem, Self.shareItem, Self.sidebarItem]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -226,6 +289,10 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
         case Self.sidebarItem:
             item.view = toggle
             item.label = String(localized: "Sidebar")
+        case Self.modeItem:
+            item.view = modeControl
+            item.label = String(localized: "Mode")
+            item.toolTip = "⌘E"
         case Self.matchesItem:
             item.view = matches
             item.label = String(localized: "Matches")
