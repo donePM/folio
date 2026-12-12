@@ -67,7 +67,7 @@ private let check = """
 @MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["SANDBOX_RUNTIME"] == nil), .timeLimit(.minutes(1)))
 func renderTemplateDropsActiveContent() async throws {
     let web = try await loadTemplate()
-    let json = try #require(try await web.callAsyncJavaScript(check, arguments: ["html": hostile], contentWorld: .page) as? String)
+    let json = try #require(try await run(web, check, ["html": hostile]))
     let result = try JSONSerialization.jsonObject(with: Data(json.utf8)) as! [String: Any]
     #expect(result["view"] as? [String] == [])
     #expect(result["export"] as? [String] == [])
@@ -81,12 +81,39 @@ func renderTemplateDropsActiveContent() async throws {
     #expect(result["openable"] as? [Bool] == [false, false, false, true, true, true, true, false, false]) // network paths never reach Swift
 }
 
+/// callAsyncJavaScript ignores task cancellation, so .timeLimit cannot end a script that never settles
+/// and the whole test run would hang; this fails the call after 30 s instead.
+@MainActor private final class Once { var done = false }
+
+@MainActor private func run(_ web: WKWebView, _ js: String, _ args: [String: Any] = [:]) async throws -> String? {
+    try await withCheckedThrowingContinuation { (cont: CheckedContinuation<String?, Error>) in
+        let once = Once()
+        web.callAsyncJavaScript(js, arguments: args, in: nil, in: .page) { result in
+            guard !once.done else { return }
+            once.done = true
+            cont.resume(with: Result { try result.get() as? String })
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(30))
+            guard !once.done else { return }
+            once.done = true
+            cont.resume(throwing: URLError(.timedOut))
+        }
+    }
+}
+
 @MainActor private func loadTemplate() async throws -> WKWebView {
     let config = WKWebViewConfiguration()
     config.setURLSchemeHandler(WebDir(), forURLScheme: "folio")
     let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 800, height: 600), configuration: config)
     web.load(URLRequest(url: URL(string: "folio://app/index.html")!))
-    for _ in 0..<200 where try await web.callAsyncJavaScript("return typeof folioRender", contentWorld: .page) as? String != "function" {
+    for _ in 0..<200 {
+        let ready: String?
+        do { ready = try await run(web, "return typeof folioRender") } catch is URLError {
+            // No answer at all means WebKit could not start its content process (sandbox without SANDBOX_RUNTIME), not a template bug.
+            try Test.cancel("WebKit did not answer")
+        }
+        if ready == "function" { break }
         try await Task.sleep(for: .milliseconds(50))
     }
     return web
@@ -107,7 +134,7 @@ private let staleMermaid = """
 @MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["SANDBOX_RUNTIME"] == nil), .timeLimit(.minutes(1)))
 func staleMermaidRenderKeepsNewerDiagram() async throws {
     let web = try await loadTemplate()
-    let text = try #require(try await web.callAsyncJavaScript(staleMermaid, contentWorld: .page) as? String)
+    let text = try #require(try await run(web, staleMermaid))
     #expect(text.contains("Beta"))
     #expect(!text.contains("Alpha"))
 }

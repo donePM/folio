@@ -245,7 +245,11 @@ function focusScrollable() {
 }
 addEventListener("resize", focusScrollable);
 
-const twoFrames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+// A hidden view (no window, minimized) never runs rAF; the timer keeps folioRender from hanging there.
+const twoFrames = () => new Promise((resolve) => {
+  requestAnimationFrame(() => requestAnimationFrame(resolve));
+  setTimeout(resolve, 200);
+});
 
 let renders = 0;
 // html: HTML from FolioCore. base: URL that relative image paths resolve against (folio://doc/<folder>/).
@@ -368,10 +372,12 @@ async function folioPrepareExport() {
   exporting = true;
   refreshMermaid();
   await Promise.all([...doc.querySelectorAll(".mermaid[data-source]")].map(renderMermaid));
-  await Promise.all([...doc.images].filter((img) => !img.complete).map((img) => new Promise((resolve) => {
+  // doc is an element, not a document: it has no .images. The timeout keeps an image that never settles from blocking the export.
+  const images = Promise.all([...doc.querySelectorAll("img")].filter((img) => !img.complete).map((img) => new Promise((resolve) => {
     img.addEventListener("load", resolve, { once: true });
     img.addEventListener("error", resolve, { once: true });
   })));
+  await Promise.race([images, new Promise((resolve) => setTimeout(resolve, 5000))]);
 }
 
 function folioEndExport() {
