@@ -66,7 +66,7 @@ final class ViewerController: NSViewController, WKNavigationDelegate {
         guard isReady, let (doc, fileURL) = content else { return }
         let (html, shared) = Viewer.renderArguments(doc, fileURL: fileURL)
         let options = shared.merging(["fontSize": ViewerSettings.fontSize()]) { $1 }
-        web.callAsyncJavaScript("return await folioRender(html, options)", arguments: ["html": html, "options": options],
+        web.callAsyncJavaScript("await folioRender(html, options); return null", arguments: ["html": html, "options": options],
                                 in: nil, in: .page, completionHandler: nil)
     }
 
@@ -79,7 +79,7 @@ final class ViewerController: NSViewController, WKNavigationDelegate {
         call("return folioFindNext(b)", ["b": backwards], done)
     }
 
-    func clearFind() { call("folioFindClear()") }
+    func clearFind() { call("folioFindClear(); return null") }
 
     private func call(_ js: String, _ args: [String: Any] = [:], _ done: ((Int, Int) -> Void)? = nil) {
         guard isReady else { done?(0, -1); return }
@@ -97,7 +97,7 @@ final class ViewerController: NSViewController, WKNavigationDelegate {
         _ = try await web.callAsyncJavaScript("await folioPrepareExport(); return null", contentWorld: .page)
     }
 
-    func endExport() { call("folioEndExport()") }
+    func endExport() { call("folioEndExport(); return null") }
 
     func exportBody() async throws -> (body: String, lang: String) {
         defer { endExport() } // prepareExport() switches to light before it can throw

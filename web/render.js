@@ -245,10 +245,10 @@ function focusScrollable() {
 }
 addEventListener("resize", focusScrollable);
 
-// A hidden view (no window, minimized) never runs rAF; the timer keeps folioRender from hanging there.
+// A hidden view (no window, minimized) never runs rAF, so folioRender would never settle there.
 const twoFrames = () => new Promise((resolve) => {
-  requestAnimationFrame(() => requestAnimationFrame(resolve));
-  setTimeout(resolve, 200);
+  if (document.hidden) setTimeout(resolve, 0);
+  else requestAnimationFrame(() => requestAnimationFrame(resolve));
 });
 
 let renders = 0;

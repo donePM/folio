@@ -81,10 +81,10 @@ func renderTemplateDropsActiveContent() async throws {
     #expect(result["openable"] as? [Bool] == [false, false, false, true, true, true, true, false, false]) // network paths never reach Swift
 }
 
-/// callAsyncJavaScript ignores task cancellation, so .timeLimit cannot end a script that never settles
-/// and the whole test run would hang; this fails the call after 30 s instead.
 @MainActor private final class Once { var done = false }
 
+/// callAsyncJavaScript ignores task cancellation, so .timeLimit cannot end a script that never settles
+/// and the whole test run would hang; this fails the call after 30 s instead.
 @MainActor private func run(_ web: WKWebView, _ js: String, _ args: [String: Any] = [:]) async throws -> String? {
     try await withCheckedThrowingContinuation { (cont: CheckedContinuation<String?, Error>) in
         let once = Once()
@@ -108,12 +108,7 @@ func renderTemplateDropsActiveContent() async throws {
     let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 800, height: 600), configuration: config)
     web.load(URLRequest(url: URL(string: "folio://app/index.html")!))
     for _ in 0..<200 {
-        let ready: String?
-        do { ready = try await run(web, "return typeof folioRender") } catch is URLError {
-            // No answer at all means WebKit could not start its content process (sandbox without SANDBOX_RUNTIME), not a template bug.
-            try Test.cancel("WebKit did not answer")
-        }
-        if ready == "function" { break }
+        if try await run(web, "return typeof folioRender") == "function" { break }
         try await Task.sleep(for: .milliseconds(50))
     }
     return web
