@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'factory/**'] # the factory waits for CI on its branch before it merges
   workflow_dispatch:
 
 permissions:
