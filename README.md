@@ -50,3 +50,7 @@ gh api -X PUT repos/donePM/folio/branches/main/protection --input - <<'JSON'
 }
 JSON
 ```
+
+## Lizenz
+
+MIT, siehe [LICENSE](LICENSE).
