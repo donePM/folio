@@ -53,6 +53,9 @@
 "Light" = "Hell";
 "Dark" = "Dunkel";
 "Font size: %lld pt" = "Schriftgröße: %lld pt";
+"Editor" = "Editor";
+"Show line numbers" = "Zeilennummern anzeigen";
+"Open new windows in" = "Neue Fenster öffnen im";
 
 /* Export (FR-1.23, FR-1.24) */
 "Export" = "Exportieren";
