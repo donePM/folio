@@ -46,6 +46,8 @@
 
 /* Settings (FR-1.12, FR-1.22) */
 "Settings" = "Einstellungen";
+"Viewer" = "Viewer";
+"Appearance" = "Darstellung";
 "Theme" = "Erscheinungsbild";
 "System" = "System";
 "Light" = "Hell";
