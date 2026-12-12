@@ -22,3 +22,11 @@ Ergebnisprotokolle der Spikes aus `docs/prd-v0.md`. Der Spike-Code liegt unter `
 - `spikes/quicklook/`: Quick-Look-Extension für S3–S5; `build.sh` baut, signiert und registriert sie.
 - `spikes/pdf/main.swift`: PDF-Druck und PDFKit-Prüfung für S6, eine `swiftc`-Zeile.
 - `spikes/webview/`: eigenes Swift-Paket `WebViewSpike`; `bundle.sh` baut `build/WebViewSpike.app` und die 100-KB-Fixtures.
+
+# Phase 1: Spikes (PRD v1)
+
+Ergebnisprotokolle der Spikes aus `docs/prd-v1.md`.
+
+| Spike | Protokoll | Status | Ergebnis |
+| --- | --- | --- | --- |
+| S1 Editor-Highlighting | [S1-editor-highlighting](S1-editor-highlighting.md) | offen (manuell) | `spikes/editor/` (NSTextView/TextKit 1 + Neon `main`, Markdown/Inline/YAML) baut mit den Command Line Tools; Messung auf dem M1 steht aus |
