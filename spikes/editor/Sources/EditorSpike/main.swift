@@ -72,6 +72,11 @@ func footprintMB() -> Double {
 final class MeasuredTextView: NSTextView {
     var samples: [Double] = []
 
+    override func didChangeText() {
+        super.didChangeText()
+        enclosingScrollView?.verticalRulerView?.needsDisplay = true
+    }
+
     // Interval: keyDown until the window has drawn the change, after Neon's styling pass
     // (Neon applies styles one runloop turn after the edit, so we end on the turn after that).
     override func keyDown(with event: NSEvent) {
@@ -89,9 +94,38 @@ final class MeasuredTextView: NSTextView {
     }
 }
 
+/// Line numbers for the visible lines, as v1 needs them (FR-1.10); redrawn on every edit.
+final class LineNumberRuler: NSRulerView {
+    init(textView: NSTextView) {
+        super.init(scrollView: textView.enclosingScrollView!, orientation: .verticalRuler)
+        clientView = textView
+        ruleThickness = 48
+    }
+
+    required init(coder: NSCoder) { fatalError() }
+
+    override func drawHashMarksAndLabels(in rect: NSRect) {
+        guard let tv = clientView as? NSTextView, let lm = tv.layoutManager, let tc = tv.textContainer else { return }
+        let s = tv.string as NSString
+        let visible = lm.characterRange(forGlyphRange: lm.glyphRange(forBoundingRect: tv.visibleRect, in: tc), actualGlyphRange: nil)
+        var idx = s.lineRange(for: NSRange(location: visible.location, length: 0)).location
+        // shortcut: counts lines from the top on every redraw (O(n)); cache line starts in v1 if it shows up in the profile.
+        var line = 1, i = 0
+        while i < idx { i = NSMaxRange(s.lineRange(for: NSRange(location: i, length: 0))); line += 1 }
+        let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular),
+                                                    .foregroundColor: NSColor.secondaryLabelColor]
+        while idx < NSMaxRange(visible) {
+            let frag = lm.lineFragmentRect(forGlyphAt: lm.glyphIndexForCharacter(at: idx), effectiveRange: nil)
+            let y = convert(NSPoint(x: 0, y: frag.minY + tv.textContainerInset.height), from: tv).y
+            ("\(line)" as NSString).draw(at: NSPoint(x: 6, y: y), withAttributes: attrs)
+            idx = NSMaxRange(s.lineRange(for: NSRange(location: idx, length: 0)))
+            line += 1
+        }
+    }
+}
+
 @MainActor func makeHighlighter(_ textView: NSTextView) throws -> TextViewHighlighter {
     let font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
-    let bold = NSFont.monospacedSystemFont(ofSize: 13, weight: .bold)
     textView.typingAttributes = [.foregroundColor: NSColor.textColor, .font: font]
 
     let markdown = try LanguageConfiguration(tree_sitter_markdown(), name: "Markdown",
@@ -111,8 +145,8 @@ final class MeasuredTextView: NSTextView {
         case let n where n.hasPrefix("property") || n.hasPrefix("field"): .systemPurple
         default: .systemOrange
         }
-        let strong = token.name.hasPrefix("text.strong") || token.name.hasPrefix("markup.strong")
-        return [.foregroundColor: color, .font: strong ? bold : font]
+        // TextKit 1: Neon applies temporary attributes, which draw color only and ignore .font.
+        return [.foregroundColor: color]
     }
 
     let config = TextViewHighlighter.Configuration(
@@ -153,7 +187,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         scroll.hasVerticalScroller = true
         scroll.documentView = textView
         scroll.hasVerticalRuler = true
-        scroll.verticalRulerView = NSRulerView(scrollView: scroll, orientation: .verticalRuler)
+        scroll.verticalRulerView = LineNumberRuler(textView: textView)
         scroll.rulersVisible = true
 
         let fixture = makeFixture()
@@ -170,7 +204,6 @@ final class Delegate: NSObject, NSApplicationDelegate {
         window.contentView = scroll
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(textView)
-        highlighter.observeEnclosingScrollView()
 
         // Cursor in the middle of the document: worst case for reparsing.
         let mid = (fixture as NSString).lineRange(for: NSRange(location: fixture.utf16.count / 2, length: 0)).location
