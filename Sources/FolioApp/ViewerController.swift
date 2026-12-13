@@ -68,10 +68,29 @@ final class ViewerController: NSViewController, WKNavigationDelegate {
         guard isReady, let (doc, fileURL) = content else { return }
         let (html, shared) = Viewer.renderArguments(doc, fileURL: fileURL)
         let options = shared.merging(["fontSize": ViewerSettings.fontSize()]) { $1 }
+        let line = pendingLine ?? 0
+        pendingLine = nil
         rendering = Task { [web] in
-            _ = try? await web.callAsyncJavaScript("await folioRender(html, options); return null",
-                                                   arguments: ["html": html, "options": options], contentWorld: .page)
+            _ = try? await web.callAsyncJavaScript("await folioRender(html, options); if (line) folioScrollToLine(line); return null",
+                                                   arguments: ["html": html, "options": options, "line": line], contentWorld: .page)
         }
+    }
+
+    // MARK: Scroll position across the switch (FR-1.9)
+
+    private var pendingLine: Int?
+
+    /// First source line at the top of the view (1-based); 1 while the template is not ready.
+    func topLine() async -> Int {
+        guard isReady else { return pendingLine ?? 1 }
+        return (try? await web.callAsyncJavaScript("return folioTopLine()", contentWorld: .page)) as? Int ?? 1
+    }
+
+    /// Scrolls after the running render, so the lines are those of the new text; before "ready" the next render does it.
+    func scroll(toLine line: Int) async {
+        guard isReady else { pendingLine = line; return }
+        await rendering?.value
+        _ = try? await web.callAsyncJavaScript("return folioScrollToLine(line)", arguments: ["line": line], contentWorld: .page)
     }
 
     /// Waits for the last render; export and print call it so they never take an older page.

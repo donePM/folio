@@ -1,6 +1,9 @@
 import AppKit
 import FolioCore
 import SwiftUI
+import os
+
+private let signposter = OSSignposter(subsystem: "com.donepm.folio", category: .pointsOfInterest)
 
 /// One window per file (FR-1.4): viewer or editor left (FR-1.9), frontmatter sidebar right (FR-1.20).
 final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSMenuItemValidation, NSSearchFieldDelegate, NSWindowDelegate {
@@ -138,7 +141,15 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
         }
         guard next != mode else { return }
         mode = next
-        if mode == .viewer { renderEdits() }
+        // NFR-1: from the key press until the other view stands at the same source line.
+        let state = signposter.beginInterval("toggle", id: signposter.makeSignpostID())
+        if mode == .viewer {
+            let line = editor.topLine
+            renderEdits()
+            Task { await viewer.scroll(toLine: line); signposter.endInterval("toggle", state) }
+        } else {
+            Task { editor.scroll(toLine: await viewer.topLine()); signposter.endInterval("toggle", state) }
+        }
         applyMode()
         window?.makeFirstResponder(mode == .editor ? editor.textView : viewer.view)
     }

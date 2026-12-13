@@ -133,3 +133,18 @@ func staleMermaidRenderKeepsNewerDiagram() async throws {
     #expect(text.contains("Beta"))
     #expect(!text.contains("Alpha"))
 }
+
+/// Three tall blocks at lines 1, 3 and 5: a scroll to a line shows the block it belongs to, and reads back as its start.
+private let scrollLines = """
+    const p = (line) => `<p data-sourcepos="${line}:1-${line}:1" style="height:2000px">${line}</p>`;
+    await folioRender(p(1) + p(3) + p(5));
+    const at = (line) => (folioScrollToLine(line), folioTopLine());
+    return JSON.stringify([at(4), at(5), at(1), at(0)]);
+    """
+
+@MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["SANDBOX_RUNTIME"] == nil), .timeLimit(.minutes(1)))
+func scrollToSourceLineRoundTrips() async throws {
+    let web = try await loadTemplate()
+    let json = try #require(try await run(web, scrollLines))
+    #expect(json == "[3,5,1,1]")
+}

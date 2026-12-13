@@ -361,6 +361,32 @@ function folioFindClear() {
   CSS.highlights.delete("folio-find-current");
 }
 
+// --- Scroll position across the switch to the editor (FR-1.9), via data-sourcepos "line:col-line:col" ---
+const sourceStart = (el) => parseInt(el.dataset.sourcepos, 10);
+
+// Start line of the first element that reaches into the view; of nested ones the deepest (it follows its parent).
+function folioTopLine() {
+  if (scrollY <= 0) return 1; // the top of the page includes the frontmatter lines before the first element
+  let line = null;
+  for (const el of doc.querySelectorAll("[data-sourcepos]")) {
+    const r = el.getBoundingClientRect();
+    if (r.bottom <= 0) continue;
+    if (line !== null && r.top > 0) break;
+    line = sourceStart(el);
+  }
+  return line ?? 1;
+}
+
+// Shows the element with the highest start line ≤ line at the top; a line before all of them (frontmatter) scrolls to the top.
+function folioScrollToLine(line) {
+  let target = null;
+  for (const el of doc.querySelectorAll("[data-sourcepos]")) {
+    if (sourceStart(el) <= line && (!target || sourceStart(el) >= sourceStart(target))) target = el;
+  }
+  if (target) target.scrollIntoView({ block: "start" }); else scrollTo(0, 0);
+  return null;
+}
+
 function folioSetFontSize(px) {
   document.documentElement.style.setProperty("--folio-font-size", `${px}px`);
   requestAnimationFrame(focusScrollable);

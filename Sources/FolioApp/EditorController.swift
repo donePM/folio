@@ -67,6 +67,24 @@ final class EditorController: NSViewController, NSTextViewDelegate {
         ((view as? NSScrollView)?.verticalRulerView as? LineNumberRuler)?.invalidateLines() // no didChange for code edits
     }
 
+    // MARK: Scroll position across the switch (FR-1.9)
+    // Both use the container top at the visible top, so a line scrolled to is read back as the same line.
+
+    /// 1-based source line at the top of the visible area.
+    var topLine: Int {
+        guard let layout = textView.layoutManager, let container = textView.textContainer else { return 1 }
+        let glyph = layout.glyphIndex(for: NSPoint(x: 0, y: textView.visibleRect.minY), in: container)
+        return SourceLines(textView.string).line(at: layout.characterIndexForGlyph(at: glyph))
+    }
+
+    /// Puts the 1-based line at the top, below the text inset.
+    func scroll(toLine line: Int) {
+        guard let layout = textView.layoutManager, layout.numberOfGlyphs > 0 else { return }
+        let offset = SourceLines(textView.string).offset(ofLine: line)
+        let glyph = min(layout.glyphIndexForCharacter(at: offset), layout.numberOfGlyphs - 1)
+        textView.scroll(NSPoint(x: 0, y: layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY))
+    }
+
     func undoManager(for view: NSTextView) -> UndoManager? { undo }
 
     func textDidChange(_ notification: Notification) { onChange?(textView.string) }
