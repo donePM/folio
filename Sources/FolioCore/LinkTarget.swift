@@ -10,6 +10,11 @@ public enum LinkTarget: Equatable, Sendable {
 
     static let markdownExtensions: Set<String> = ["md", "markdown", "mdc"]
 
+    /// The Markdown files among dropped URLs, in drop order; everything else is ignored.
+    public static func markdownFiles(_ urls: [URL]) -> [URL] {
+        urls.filter { $0.isFileURL && markdownExtensions.contains($0.pathExtension.lowercased()) }
+    }
+
     /// `href` as written in the document; relative paths resolve against the folder of `documentURL`.
     public static func classify(_ href: String, documentURL: URL) -> LinkTarget {
         if href.hasPrefix("#") { return .anchor(String(href.dropFirst())) }

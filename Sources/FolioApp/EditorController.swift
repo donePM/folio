@@ -5,7 +5,7 @@ import Neon
 
 /// The source editor (FR-1.10): NSTextView with TextKit 1 for undo, find bar, spelling, IME and dictation.
 final class EditorController: NSViewController, NSTextViewDelegate {
-    let textView = NSTextView(usingTextLayoutManager: false)
+    let textView: NSTextView = DropTextView(usingTextLayoutManager: false)
     /// Reports every user edit with the new text.
     var onChange: ((String) -> Void)?
     // Own undo stack, also the document's: its undo groups drive the document's change count.

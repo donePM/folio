@@ -23,6 +23,12 @@ import Testing
         #expect(WebResources.file(for: URL(string: "folio://doc/Users/a/.ssh/id_rsa")!, appRoot: root) == nil)
     }
 
+    @Test func droppedMarkdownFiles() {
+        let urls = [URL(filePath: "/a/x.MD"), URL(filePath: "/a/y.pdf"), URL(string: "https://e.com/z.md")!,
+                    URL(filePath: "/a/w.mdc"), URL(filePath: "/a/noext")]
+        #expect(LinkTarget.markdownFiles(urls) == [URL(filePath: "/a/x.MD"), URL(filePath: "/a/w.mdc")])
+    }
+
     @Test func links() {
         let doc = URL(filePath: "/Users/a/My Docs/readme.md")
         let c = { LinkTarget.classify($0, documentURL: doc) }

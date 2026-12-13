@@ -40,7 +40,7 @@ final class ViewerController: NSViewController, WKNavigationDelegate {
         config.setURLSchemeHandler(FolioSchemeHandler(appRoot: Self.appRoot), forURLScheme: "folio")
         weak var weakSelf: ViewerController?
         config.userContentController.add(ScriptMessageHandler { weakSelf?.received($0) }, name: "folio")
-        web = WKWebView(frame: NSRect(x: 0, y: 0, width: 800, height: 750), configuration: config)
+        web = DropWebView(frame: NSRect(x: 0, y: 0, width: 800, height: 750), configuration: config)
         super.init(nibName: nil, bundle: nil)
         weakSelf = self
         web.navigationDelegate = self

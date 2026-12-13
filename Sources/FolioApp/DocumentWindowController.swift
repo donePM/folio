@@ -87,6 +87,7 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
         toolbar.centeredItemIdentifiers = [Self.modeItem] // as in docs/mockups/editor.png
         window.toolbar = toolbar
         window.delegate = self
+        window.registerForDraggedTypes([.fileURL]) // toolbar and sidebar; NSWindow passes the drag to its delegate
         applyMode()
         window.initialFirstResponder = mode == .editor ? editor.textView : viewer.view
     }
@@ -188,6 +189,12 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
         search.isHidden = editing
         matches.isHidden = editing
     }
+
+    // MARK: Drop files to open
+
+    @objc func draggingEntered(_ info: NSDraggingInfo) -> NSDragOperation { FileDrop.operation(info) ?? [] }
+    @objc func draggingUpdated(_ info: NSDraggingInfo) -> NSDragOperation { FileDrop.operation(info) ?? [] }
+    @objc func performDragOperation(_ info: NSDraggingInfo) -> Bool { FileDrop.open(info) ?? false }
 
     // MARK: Export (FR-1.23, FR-1.24)
 
