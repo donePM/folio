@@ -27,13 +27,6 @@ public enum GitBaseline {
 
     public static func gitPath() -> String? { cachedGitPath }
 
-    private final class Flag: @unchecked Sendable {
-        private let lock = NSLock()
-        private var value = false
-        func set() { lock.lock(); value = true; lock.unlock() }
-        func get() -> Bool { lock.lock(); defer { lock.unlock() }; return value }
-    }
-
     /// Runs git without a shell; nil on launch failure or timeout.
     public static func run(_ args: [String], in dir: URL, timeout: TimeInterval = 3) async -> (status: Int32, out: Data)? {
         guard let git = gitPath() else { return nil }
@@ -59,13 +52,13 @@ public enum GitBaseline {
         p.standardError = FileHandle.nullDevice
         p.standardInput = FileHandle.nullDevice
         do { try p.run() } catch { return nil }
-        let timedOut = Flag()
-        let timer = DispatchWorkItem { timedOut.set(); p.terminate() }
+        let timer = DispatchWorkItem { if p.isRunning { p.terminate() } }
         DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: timer)
         let out = pipe.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
         timer.cancel()
-        return timedOut.get() ? nil : (p.terminationStatus, out)
+        // A signal (our timeout or any other) means the output is incomplete.
+        return p.terminationReason == .uncaughtSignal ? nil : (p.terminationStatus, out)
     }
 
     public static func load(for file: URL) async -> (baseline: Baseline, watch: [URL]) {
@@ -83,9 +76,10 @@ public enum GitBaseline {
         guard full.hasPrefix(prefix), full.count > prefix.count else { return (.off, watch) }
         let rel = String(full.dropFirst(prefix.count))
 
-        guard let ignored = await run(["check-ignore", "-q", "--", rel], in: top) else { return (.off, watch) }
+        // File names are paths, not pathspecs: "./" defuses ":" magic (check-ignore rejects literal mode), --literal-pathspecs disables globs.
+        guard let ignored = await run(["check-ignore", "-q", "--", "./" + rel], in: top) else { return (.off, watch) }
         if ignored.status == 0 { return (.off, watch) }
-        guard let tracked = await run(["ls-files", "--error-unmatch", "--", rel], in: top) else { return (.off, watch) }
+        guard let tracked = await run(["--literal-pathspecs", "ls-files", "--error-unmatch", "--", rel], in: top) else { return (.off, watch) }
         if tracked.status != 0 { return (.untracked, watch) }
         // `HEAD:<rel>` is one argument that starts with "HEAD:", so a leading "-" in the name cannot act as an option.
         guard let shown = await run(["show", "--no-textconv", "HEAD:" + rel], in: top) else { return (.off, watch) }

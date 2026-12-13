@@ -33,8 +33,8 @@ import Testing
     private func commit(_ name: String, _ content: String, in dir: URL) throws -> URL {
         let file = dir.appendingPathComponent(name)
         try Data(content.utf8).write(to: file)
-        try git(["add", "--", name], in: dir)
-        try git(["commit", "-q", "-m", "c", "--", name], in: dir)
+        try git(["--literal-pathspecs", "add", "--", name], in: dir)
+        try git(["--literal-pathspecs", "commit", "-q", "-m", "c", "--", name], in: dir)
         return file
     }
 
@@ -80,6 +80,26 @@ import Testing
         let dir = try repo()
         let file = try commit("-a b.md", "odd\n", in: dir)
         #expect(await GitBaseline.load(for: file).baseline == .text("odd\n"))
+    }
+
+    @Test func pathspecMagicNamesAreLiteral() async throws {
+        let dir = try repo()
+        let colon = try commit(":notes.md", "colon\n", in: dir)
+        let star = try commit("*.md", "star\n", in: dir)
+        _ = try commit(".gitignore", "notes.md\n", in: dir)
+        #expect(await GitBaseline.load(for: colon).baseline == .text("colon\n"))
+        #expect(await GitBaseline.load(for: star).baseline == .text("star\n"))
+    }
+
+    @Test func worktreeFile() async throws {
+        let dir = try repo()
+        _ = try commit("a.md", "wt\n", in: dir)
+        let wt = try tempDir().appendingPathComponent("wt")
+        try git(["worktree", "add", "-q", wt.path], in: dir)
+        let r = await GitBaseline.load(for: wt.appendingPathComponent("a.md"))
+        #expect(r.baseline == .text("wt\n"))
+        #expect(r.watch.map { $0.deletingLastPathComponent().lastPathComponent } == ["wt", "wt"])
+        #expect(r.watch.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
     }
 
     @Test func watchListsHeadAndIndex() async throws {
