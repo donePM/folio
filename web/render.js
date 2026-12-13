@@ -69,6 +69,15 @@ let mermaidIds = 0;
 let exporting = false; // paper is light (folio.css @media print), so the export renders with the light theme
 const theme = () => (exporting || !dark.matches ? "default" : "dark");
 
+// The quadrantChart lexer reads only ASCII words (\w+), so "Später" fails; quoted text may hold any character.
+const quoteNonAscii = (text) => (/[^\x00-\x7f]/.test(text) && !text.includes('"') ? text.replace(/\S(.*\S)?/, '"$&"') : text);
+function quoteQuadrantText(source) {
+  if (!/^\s*quadrantChart\b/m.test(source)) return source;
+  return source
+    .replace(/^([ \t]*(?:quadrant-[1-4]|[xy]-axis)[ \t]+)(.+)$/gm, (_, head, text) => head + text.split("-->").map(quoteNonAscii).join("-->"))
+    .replace(/^([ \t]*)([^\s"][^":\n]*?)(?=(?::::\w+)?[ \t]*:[ \t]*\[)/gm, (_, indent, name) => indent + quoteNonAscii(name));
+}
+
 function mermaidEntry(source, th) {
   const key = `${th}\n${source}`;
   let entry = mermaidCache.get(key);
@@ -79,7 +88,7 @@ function mermaidEntry(source, th) {
       try {
         await loadScript("vendor/mermaid/mermaid.min.js");
         mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: th });
-        return { svg: cleanSvg((await mermaid.render(id, source)).svg) };
+        return { svg: cleanSvg((await mermaid.render(id, quoteQuadrantText(source))).svg) };
       }
       catch (e) { return { error: e?.message ?? String(e) }; }
       finally { document.getElementById(`d${id}`)?.remove(); }
