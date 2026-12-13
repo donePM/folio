@@ -8,7 +8,7 @@ final class EditorController: NSViewController, NSTextViewDelegate {
     let textView = NSTextView(usingTextLayoutManager: false)
     /// Reports every user edit with the new text.
     var onChange: ((String) -> Void)?
-    // Own undo stack: the document's one would mark it edited, but saving only comes with FR-1.5B.
+    // Own undo stack, also the document's: its undo groups drive the document's change count.
     let undo = UndoManager()
     private var observations: [NSKeyValueObservation] = []
     private var highlighter: TextViewHighlighter?

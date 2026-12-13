@@ -8,6 +8,25 @@ import Testing
         #expect(!doc.isInvalidEncoding && doc.html.contains(">Hi</h1>"))
     }
 
+    @Test func roundtripKeepsLineEndingAndBOM() {
+        let lf = Data("a\nb\n".utf8)
+        #expect(TextDecoding.encodeUTF8(TextDecoding.decodeUTF8(lf)!, crlf: false, bom: false) == lf)
+        let crlf = Data([0xEF, 0xBB, 0xBF]) + Data("a\r\nb\r\n".utf8)
+        let text = TextDecoding.decodeUTF8(crlf)!
+        #expect(TextDecoding.hasBOM(crlf) && TextDecoding.usesCRLF(text))
+        #expect(TextDecoding.encodeUTF8(text, crlf: true, bom: true) == crlf)
+    }
+
+    @Test func crlfEncodingAddsOnlyMissingCR() {
+        #expect(TextDecoding.encodeUTF8("a\r\nb\n", crlf: true, bom: false) == Data("a\r\nb\r\n".utf8))
+    }
+
+    @Test func detectsCRLF() {
+        #expect(TextDecoding.usesCRLF("a\r\nb\n"))
+        #expect(!TextDecoding.usesCRLF("a\nb\r\n"))
+        #expect(!TextDecoding.usesCRLF(""))
+    }
+
     @Test func invalidBytes() {
         let doc = Document.render(data: Data([0x23, 0x20, 0xFF, 0xFE]))
         #expect(doc.isInvalidEncoding && doc.html.isEmpty && doc.frontmatter == nil)

@@ -22,7 +22,7 @@
     <array>
         <dict>
             <key>CFBundleTypeName</key><string>Markdown</string>
-            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>CFBundleTypeRole</key><string>Editor</string>
             <key>NSDocumentClass</key><string>MarkdownDocument</string>
             <key>LSHandlerRank</key><string>Default</string>
             <key>CFBundleTypeIconSystemGenerated</key><integer>1</integer>

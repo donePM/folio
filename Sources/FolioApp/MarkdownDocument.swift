@@ -1,13 +1,16 @@
 import AppKit
 import FolioCore
 
-/// A Markdown file, read only (v0). The class name is referenced by NSDocumentClass in Info.plist.
+/// A Markdown file. The class name is referenced by NSDocumentClass in Info.plist.
 @objc(MarkdownDocument) final class MarkdownDocument: NSDocument {
     private var cached = Document.render(data: Data())
     /// Edits since the last render; the viewer only needs a new render then.
     private(set) var hasUnrenderedEdits = false
-    /// Edits not on disk; while true, a change of the file on disk does not replace them.
-    private var hasLocalEdits = false
+    /// Line ending and BOM of the file as read, written back unchanged.
+    private var crlf = false
+    private var bom = false
+    /// True while the "changed by another application" sheet is open.
+    private var asking = false
     /// Rendered on demand after an edit, so typing does not pay for a render per keystroke (NFR-2).
     var rendered: RenderedDocument {
         if hasUnrenderedEdits, let source { cached = Document.render(data: Data(source.utf8)) }
@@ -33,7 +36,6 @@ import FolioCore
     }
 
     override class var autosavesInPlace: Bool { false }
-    override class var writableTypes: [String] { [] }
     override var isEntireFileLoaded: Bool { true }
 
     override func read(from data: Data, ofType typeName: String) throws {
@@ -44,16 +46,31 @@ import FolioCore
             cached = doc
             source = text
             hasUnrenderedEdits = false
-            hasLocalEdits = false
+            crlf = text.map(TextDecoding.usesCRLF) ?? false
+            bom = TextDecoding.hasBOM(data)
             controllers.forEach { $0.update() }
         }
     }
 
-    // shortcut: edits live only in memory, saving comes with FR-1.3B/1.5B
+    override func data(ofType typeName: String) throws -> Data {
+        guard let source else { throw CocoaError(.fileWriteInapplicableStringEncoding) }
+        return TextDecoding.encodeUTF8(source, crlf: crlf, bom: bom)
+    }
+
+    override func writeSafely(to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType) throws {
+        do {
+            try super.writeSafely(to: url, ofType: typeName, for: saveOperation)
+        } catch {
+            // Temp file + rename fails on some FUSE/SMB/NFS mounts; write in place instead.
+            guard saveOperation == .saveOperation, FileManager.default.fileExists(atPath: url.path) else { throw error }
+            try data(ofType: typeName).write(to: url)
+            fileModificationDate = try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
+        }
+    }
+
     func edit(_ text: String) {
         source = text
         hasUnrenderedEdits = true
-        hasLocalEdits = true
     }
 
     override func makeWindowControllers() {
@@ -76,14 +93,32 @@ import FolioCore
     // shortcut: stats the file on the main thread; a hanging mount stalls the UI, move off main if that shows up.
     private func reloadIfChanged() {
         guard let url = fileURL, let type = fileType else { return }
-        // Without local edits the file on disk wins. With them the edits stay, so a change on disk never deletes typing.
-        // shortcut: the disk version is ignored while there are local edits, ask which version applies with FR-1.5B.
+        // Without edits the file on disk wins; with them the user decides, so a change on disk never deletes typing.
         // On failure (file mid-save) the old date stays, so the next poll tries again.
+        guard !asking else { return }
         do {
             let date = try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
             if date != fileModificationDate {
-                if !hasLocalEdits { try revert(toContentsOf: url, ofType: type) }
-                fileModificationDate = date
+                if !isDocumentEdited {
+                    try revert(toContentsOf: url, ofType: type)
+                    fileModificationDate = date
+                } else if let window = windowForSheet {
+                    asking = true
+                    let alert = NSAlert()
+                    alert.messageText = String(localized: "The file was changed by another application.")
+                    alert.addButton(withTitle: String(localized: "Keep My Version"))
+                    alert.addButton(withTitle: String(localized: "Use Version on Disk"))
+                    alert.beginSheetModal(for: window) { [weak self] response in
+                        guard let self else { return }
+                        asking = false
+                        if response == .alertFirstButtonReturn {
+                            fileModificationDate = date // no second question, and ⌘S passes NSDocument's own check
+                        } else {
+                            // revert sets the date; on failure the old date stays, so the next poll asks again.
+                            try? revert(toContentsOf: url, ofType: type)
+                        }
+                    }
+                }
             }
             failures = 0
         } catch {

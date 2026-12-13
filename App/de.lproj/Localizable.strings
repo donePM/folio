@@ -6,6 +6,7 @@
 "File" = "Ablage";
 "Open…" = "Öffnen …";
 "Close" = "Schließen";
+"Save" = "Sichern";
 "Edit" = "Bearbeiten";
 "Copy" = "Kopieren";
 "Select All" = "Alles auswählen";
@@ -75,3 +76,8 @@
 "Spelling and Grammar" = "Rechtschreibung und Grammatik";
 "Show Spelling and Grammar" = "Rechtschreibung und Grammatik einblenden";
 "Check Spelling While Typing" = "Während der Texteingabe prüfen";
+
+/* External change (FR-1.5B) */
+"The file was changed by another application." = "Die Datei wurde von einem anderen Programm geändert.";
+"Keep My Version" = "Meine Version behalten";
+"Use Version on Disk" = "Version auf der Festplatte verwenden";

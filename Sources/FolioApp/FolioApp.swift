@@ -120,6 +120,7 @@ import FolioCore
         menu(String(localized: "File"), [
             item(String(localized: "Open…"), #selector(NSDocumentController.openDocument(_:)), "o"),
             item(String(localized: "Close"), #selector(NSWindow.performClose(_:)), "w"),
+            item(String(localized: "Save"), #selector(NSDocument.save(_:)), "s"),
             .separator(),
         ] + DocumentWindowController.exportItems()),
         // TextEdit's Edit menu (FR-1.10); macOS appends Start Dictation and Emoji & Symbols itself.

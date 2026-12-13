@@ -94,7 +94,11 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
     required init?(coder: NSCoder) { fatalError("no nib") }
 
     override var document: AnyObject? {
-        didSet { update() }
+        didSet {
+            // The editor's undo groups drive NSDocument's change count (dot in the close button, "Edited" in the title).
+            (document as? NSDocument)?.undoManager = editor.undo
+            update()
+        }
     }
 
     /// Shows the current state of the document; called on open and after every reload.
