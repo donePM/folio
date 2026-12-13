@@ -57,6 +57,15 @@
 "Editor" = "Editor";
 "Show line numbers" = "Zeilennummern anzeigen";
 "Show Git changes" = "Git-Änderungen anzeigen";
+
+/* Git marks in the line numbers (FR-1.27) */
+"Line numbers" = "Zeilennummern";
+"Added since the last commit" = "Neu seit dem letzten Commit";
+"Modified since the last commit" = "Geändert seit dem letzten Commit";
+"Lines deleted here since the last commit" = "Hier seit dem letzten Commit gelöschte Zeilen";
+"Added lines: %@" = "Neue Zeilen: %@";
+"Modified lines: %@" = "Geänderte Zeilen: %@";
+"Lines deleted before: %@" = "Gelöschte Zeilen vor: %@";
 "Open new windows in" = "Neue Fenster öffnen im";
 
 /* Export (FR-1.23, FR-1.24) */

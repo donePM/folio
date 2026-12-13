@@ -19,6 +19,7 @@ final class EditorController: NSViewController, NSTextViewDelegate {
     private var stamps: [Date?] = []
     private var loadTask: Task<Void, Never>?
     private var diffTask: Task<Void, Never>?
+    private var diffing: Task<[Int: GitMark], Never>? // the one diff that runs; detached, so a cancel cannot stop it
     private var ruler: LineNumberRuler? { (view as? NSScrollView)?.verticalRulerView as? LineNumberRuler }
 
     override func loadView() {
@@ -83,7 +84,7 @@ final class EditorController: NSViewController, NSTextViewDelegate {
     /// Keeps undo and cursor when the text did not change (a reload of the same content).
     func show(_ text: String?, fileURL: URL?) {
         textView.isEditable = text != nil
-        if fileURL != self.fileURL { self.fileURL = fileURL; loadBaseline() }
+        if fileURL != self.fileURL { self.fileURL = fileURL; baseline = .off; loadBaseline() } // never diff against the old file
         let shown = text ?? String(localized: "This file is not valid UTF-8. Folio shows it once it is saved as UTF-8.")
         defer { updateMarks() }
         guard textView.string != shown else { return }
@@ -114,6 +115,7 @@ final class EditorController: NSViewController, NSTextViewDelegate {
     }
 
     /// Diffs the current text, unsaved edits included, 150 ms after the last edit; a newer call drops an older result.
+    /// At most one diff runs: a new one waits for the running one, so long diffs of big files never pile up.
     private func updateMarks() {
         diffTask?.cancel()
         let base: String?
@@ -127,10 +129,13 @@ final class EditorController: NSViewController, NSTextViewDelegate {
         let text = textView.string
         diffTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(150))
+            _ = await self?.diffing?.value
+            guard let self, !Task.isCancelled else { return }
+            let diffing = Task.detached(priority: .userInitiated) { GitDiff.marks(base: base, current: text) }
+            self.diffing = diffing
+            let marks = await diffing.value
             guard !Task.isCancelled else { return }
-            let marks = await Task.detached(priority: .userInitiated) { GitDiff.marks(base: base, current: text) }.value
-            guard !Task.isCancelled else { return }
-            self?.ruler?.marks = marks
+            self.ruler?.marks = marks
         }
     }
 
