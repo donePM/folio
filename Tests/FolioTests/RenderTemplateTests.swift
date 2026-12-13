@@ -135,6 +135,24 @@ func staleMermaidRenderKeepsNewerDiagram() async throws {
     #expect(!text.contains("Alpha"))
 }
 
+/// A quadrantChart with umlauts (mixed-case keywords, a styled point, a commented-out point) renders, not an error.
+private let quadrantUmlauts = """
+    const source = ["QuadrantChart", "  X-Axis Aufwand niedrig --> Aufwand höher", "  y-axis Nutzen niedrig --> hoch",
+      "  Quadrant-1 Später", "  quadrant-2 Prüfen", "  Größe: [0.3, 0.8]", "  Übung:::warm: [0.6, 0.2]",
+      "  %% Gelöscht: [0.1, 0.2]", "  classDef warm color: #109060"].join("\\n");
+    await folioRender(`<pre><code class="language-mermaid">${source}</code></pre>`);
+    const block = doc.querySelector(".mermaid");
+    await renderMermaid(block);
+    return JSON.stringify([block.className, ...["höher", "Später", "Prüfen", "Größe", "Übung", "Gelöscht"].map((t) => block.textContent.includes(t))]);
+    """
+
+@MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["SANDBOX_RUNTIME"] == nil), .timeLimit(.minutes(1)))
+func quadrantChartWithUmlautsRenders() async throws {
+    let web = try await loadTemplate()
+    let json = try #require(try await run(web, quadrantUmlauts))
+    #expect(json == #"["mermaid",true,true,true,true,true,false]"#)
+}
+
 /// Tall blocks: a paragraph (line 1), a mermaid diagram (3-5) and a loose list (7, 10). A scroll to a line shows the
 /// block it belongs to and reads back as its start, also with the top edge in the gap between two list items.
 private let scrollLines = """
