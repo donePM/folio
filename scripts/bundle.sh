@@ -17,6 +17,8 @@ cp App/Info.plist "$app/Contents/"
 cp -R App/*.lproj "$app/Contents/Resources/"
 cp -R web "$app/Contents/Resources/"
 scripts/icon.sh "$app/Contents/Resources"
+# Grammar query bundles for the editor's highlighting (FR-1.10); LanguageConfiguration looks them up in Bundle.main.
+cp -R "$bin"/TreeSitterMarkdown_*.bundle "$bin"/TreeSitterYAML_*.bundle "$app/Contents/Resources/"
 # Quick Look extension: SwiftPM builds it as the executable FolioQuickLook (entry _NSExtensionMain, see Package.swift).
 mkdir -p "$appex/Contents/MacOS" "$appex/Contents/Resources"
 cp "$bin/FolioQuickLook" "$appex/Contents/MacOS/"

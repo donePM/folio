@@ -68,3 +68,7 @@ Noch nicht gemessen: Die Factory-Sandbox erlaubt kein Fenster.
 ## Wenn der Spike scheitert
 
 Der Spike scheitert, wenn Mittelwert oder p95 über 16 ms liegen. Dann zuerst im Time Profiler prüfen, ob die Zeit in Neon/tree-sitter (Query, Stile setzen) oder in TextKit 1 (Layout) liegt. Liegt sie im Highlighting, CodeEditSourceEditor (Plan B) mit derselben Fixture messen und E1 in `docs/prd-v1.md` anpassen.
+
+## Übernahme in v1
+
+`Sources/FolioApp/MarkdownHighlighter.swift` übernimmt den Aufbau mit denselben Versionen (`Package.swift`, `Package.resolved`); `scripts/bundle.sh` kopiert die drei Grammatik-Bundles nach `Contents/Resources/`. Wie im Spike nur Farben (temporäre Attribute), Überschriften also nicht fett. Zusätzlich markiert eine eigene Query den Inhalt aller Fences als Code und die Sprache von `latex`-, `math`- und `mermaid`-Fences als eigenes Token. Die Messung oben gilt damit auch für den Editor in Folio und steht weiter aus.

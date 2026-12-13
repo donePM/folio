@@ -1,5 +1,6 @@
 import AppKit
 import FolioCore
+import Neon
 
 /// The source editor (FR-1.10): NSTextView with TextKit 1 for undo, find bar, spelling, IME and dictation.
 final class EditorController: NSViewController, NSTextViewDelegate {
@@ -9,6 +10,7 @@ final class EditorController: NSViewController, NSTextViewDelegate {
     // Own undo stack: the document's one would mark it edited, but saving only comes with FR-1.5B.
     let undo = UndoManager()
     private var observations: [NSKeyValueObservation] = []
+    private var highlighter: TextViewHighlighter?
 
     override func loadView() {
         let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 800, height: 750))
@@ -37,6 +39,8 @@ final class EditorController: NSViewController, NSTextViewDelegate {
         scroll.verticalRulerView = LineNumberRuler(textView: textView)
         scroll.hasVerticalRuler = true
         view = scroll
+        // Attached once: it follows every later text change through the text storage, also those of show(_:).
+        do { highlighter = try MarkdownHighlighter.attach(to: textView) } catch { NSLog("Folio: no syntax highlighting: \(error)") }
         applySettings()
         // FR-1.10, FR-1.12: a change in the settings or a zoom in any window applies to all windows at once.
         observations = [
