@@ -1,5 +1,6 @@
 import AppKit
 import FolioCore
+import FolioEditor
 import Neon
 
 /// The source editor (FR-1.10): NSTextView with TextKit 1 for undo, find bar, spelling, IME and dictation.

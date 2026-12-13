@@ -1,5 +1,6 @@
 import AppKit
 import FolioCore
+import FolioEditor
 import SwiftUI
 import os
 

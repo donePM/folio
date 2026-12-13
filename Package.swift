@@ -23,13 +23,15 @@ let package = Package(
             .product(name: "cmark-gfm-extensions", package: "swift-cmark"),
             .product(name: "Yams", package: "Yams"),
         ]),
-        // The grammars stay out of FolioCore so the Quick Look extension stays small.
-        .executableTarget(name: "FolioApp", dependencies: [
-            "FolioCore",
+        // Editor highlighting; the grammars stay out of FolioCore so the Quick Look extension stays small.
+        .target(name: "FolioEditor", dependencies: [
             .product(name: "SwiftTreeSitterLayer", package: "SwiftTreeSitter"),
             .product(name: "Neon", package: "Neon"),
             .product(name: "TreeSitterMarkdown", package: "tree-sitter-markdown"),
             .product(name: "TreeSitterYAML", package: "tree-sitter-yaml"),
+        ]),
+        .executableTarget(name: "FolioApp", dependencies: [
+            "FolioCore", "FolioEditor", .product(name: "Neon", package: "Neon"),
         ]),
         // Quick Look extension (FR-1.7); scripts/bundle.sh wraps the binary in Contents/PlugIns/FolioQuickLook.appex.
         .executableTarget(
@@ -40,6 +42,6 @@ let package = Package(
                 .linkedFramework("QuickLookUI"),
             ]),
         // One test target only: SwiftPM passes the swift-testing macro plugin to just one test target.
-        .testTarget(name: "FolioTests", dependencies: ["FolioCore"]),
+        .testTarget(name: "FolioTests", dependencies: ["FolioCore", "FolioEditor"]),
     ]
 )

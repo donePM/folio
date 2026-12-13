@@ -1,21 +1,7 @@
 import AppKit
 import FolioCore
+import FolioEditor
 import SwiftUI
-
-extension NSColor {
-    /// Amber accent, darker than folio.css in light mode: the sidebar sits on the grey window background (AA, NFR-8).
-    static let folioAccent = NSColor(name: nil) { appearance in
-        let rgb: Int = switch appearance.bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua,
-                                                          .accessibilityHighContrastDarkAqua]) {
-        case .darkAqua: 0xF59E0B
-        case .accessibilityHighContrastDarkAqua: 0xFCD34D
-        case .accessibilityHighContrastAqua: 0x78350F
-        default: 0x92400E
-        }
-        return NSColor(srgbRed: CGFloat(rgb >> 16) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255,
-                       blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
-    }
-}
 
 @Observable final class SidebarModel {
     var frontmatter: Frontmatter?
