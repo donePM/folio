@@ -6,7 +6,7 @@ import os
 
 private let signposter = OSSignposter(subsystem: "com.donepm.folio.quicklook", category: .pointsOfInterest)
 
-/// Quick Look preview (FR-1.7): read only, no frontmatter, links and navigation blocked, theme follows the system (E11).
+/// Quick Look preview (FR-1.7): read only, frontmatter as pills above the text, links and navigation blocked, theme follows the system (E11).
 final class PreviewViewController: NSViewController, QLPreviewingController, WKNavigationDelegate {
     private var web: WKWebView?
     private var templateLoaded = false
@@ -34,7 +34,8 @@ final class PreviewViewController: NSViewController, QLPreviewingController, WKN
 
         try await waitForReady { web.load(URLRequest(url: Viewer.template)) }
 
-        let (html, options) = Viewer.renderArguments(doc, fileURL: url)
+        let (body, options) = Viewer.renderArguments(doc, fileURL: url)
+        let html = (doc.frontmatter?.pillsHTML() ?? "") + body
         // Not awaiting the render promise: it resolves after two painted frames, which come only once Quick Look
         // shows the view. Text appears first, Mermaid follows (spike S3).
         _ = try await web.callAsyncJavaScript("folioRender(html, options); return null",

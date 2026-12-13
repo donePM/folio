@@ -96,6 +96,32 @@ li:has(> input[type="checkbox"]:checked) { color: var(--muted); text-decoration:
   font: .87em/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+/* Frontmatter pills above the text (Quick Look): key tinted in the accent colour, value truncated to one line. */
+.folio-frontmatter { display: flex; flex-wrap: wrap; gap: .4em; margin-bottom: 1.5em; font-size: .8em; line-height: 1.6; }
+.folio-pill {
+  display: inline-flex;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--card);
+}
+.folio-pill-key {
+  padding: .1em .6em;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.folio-pill-value {
+  padding: .1em .7em .1em .5em;
+  max-width: 16em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.folio-pill-more { align-self: center; padding: .1em .4em; color: var(--muted); }
+
 ::highlight(folio-find) { background: rgba(245, 158, 11, .35); }
 ::highlight(folio-find-current) { background: #F59E0B; color: #000; }
 

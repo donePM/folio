@@ -52,6 +52,30 @@ public enum Frontmatter: Equatable, Sendable {
         }
     }
 
+    /// Quick Look header: the first `limit` entries as key/value pills, then "+N" for the rest. Escaped HTML.
+    public func pillsHTML(limit: Int = 3) -> String {
+        guard case let .entries(entries) = self, !entries.isEmpty else { return "" }
+        let pills = entries.prefix(limit).map { e in
+            let value = Self.summary(e.value)
+            return "<span class=\"folio-pill\" title=\"\(HTMLExport.escape(e.key)): \(HTMLExport.escape(value))\">"
+                + "<span class=\"folio-pill-key\">\(HTMLExport.escape(e.key))</span>"
+                + "<span class=\"folio-pill-value\">\(HTMLExport.escape(value))</span></span>"
+        }
+        let more = entries.count > limit ? "<span class=\"folio-pill-more\">+\(entries.count - limit)</span>" : ""
+        return "<div class=\"folio-frontmatter\">\(pills.joined())\(more)</div>"
+    }
+
+    /// One line per value; the pill truncates it with an ellipsis.
+    static func summary(_ value: Value) -> String {
+        switch value {
+        case let .text(s): return s.split(whereSeparator: \.isNewline).joined(separator: " ")
+        case .empty: return "–"
+        case let .list(items): return items.joined(separator: ", ")
+        case let .map(entries): return entries.map(\.key).joined(separator: ", ")
+        case let .yaml(s): return s.split(whereSeparator: \.isNewline).joined(separator: " ")
+        }
+    }
+
     /// Aliases are expanded on serialize, so an anchor bomb would grow exponentially; cap the tree size.
     static let maxNodes = 10_000
     static let maxBytes = 100_000
