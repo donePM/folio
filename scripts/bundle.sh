@@ -6,8 +6,9 @@ export SDKROOT="${SDKROOT:-/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.s
 app=build/Folio.app
 
 scripts/vendor.sh # no-op when web/vendor/ matches the pinned versions
-swift build -c release --arch arm64 "$@"
-bin=$(swift build -c release --arch arm64 --show-bin-path "$@")
+# --force-resolved-versions: SwiftTreeSitter can only be required as branch main (Neon), so only Package.resolved pins it.
+swift build -c release --arch arm64 --force-resolved-versions "$@"
+bin=$(swift build -c release --arch arm64 --force-resolved-versions --show-bin-path "$@")
 appex=$app/Contents/PlugIns/FolioQuickLook.appex
 
 rm -rf "$app"

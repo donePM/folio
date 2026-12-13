@@ -8,7 +8,8 @@ export SDKROOT="${SDKROOT:-/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.s
 # The compiler runs the macro plugin server under sandbox-exec, which fails inside another sandbox.
 [[ " $* " == *" --disable-sandbox "* ]] && set -- "$@" -Xswiftc -disable-sandbox
 
-run() { swift test "$@" 2>&1 | tee .test.log | grep -E "^(✔|✘|Test run)|error: " ; }
+# --force-resolved-versions: keep the Package.resolved pins (SwiftTreeSitter is a branch requirement, see Package.swift).
+run() { swift test --force-resolved-versions "$@" 2>&1 | tee .test.log | grep -E "^(✔|✘|Test run)|error: " ; }
 
 for attempt in 1 2 3; do
     run "$@"
