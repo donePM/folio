@@ -80,7 +80,14 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
         modeControl.action = #selector(toggleEditor(_:))
         modeControl.toolTip = "⌘E"
         modeControl.setAccessibilityLabel(String(localized: "Mode"))
-        editor.onChange = { [weak self] in (self?.document as? MarkdownDocument)?.edit($0) }
+        editor.onChange = { [weak self] in
+            guard let self else { return }
+            (document as? MarkdownDocument)?.edit($0)
+            if mode == .viewer { renderEdits() } // a toggled task, or its undo in the viewer
+        }
+        viewer.onToggleTask = { [weak self] in
+            if self?.editor.toggleTask(sourcepos: $0) != true { NSSound.beep() }
+        }
         let toolbar = NSToolbar(identifier: "viewer")
         toolbar.delegate = self
         toolbar.displayMode = .iconOnly
@@ -175,10 +182,8 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
         if (document as? MarkdownDocument)?.hasUnrenderedEdits == true { update() }
     }
 
-    /// Cmd+Z reaches NSWindow.undo:, which asks here: the editor's own stack, none in the viewer.
-    func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {
-        mode == .editor ? editor.undo : nil
-    }
+    /// Cmd+Z reaches NSWindow.undo:, which asks here: the editor's stack, also in the viewer (a toggled task is an edit).
+    func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? { editor.undo }
 
     private func applyMode() {
         let editing = mode == .editor

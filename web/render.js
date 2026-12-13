@@ -214,6 +214,11 @@ async function prepare(root) {
   sanitize(root);
   const seen = new Map();
   for (const h of root.querySelectorAll("h1, h2, h3, h4, h5, h6")) if (!h.id) h.id = slug(h.textContent, seen);
+  // Only the app sets tasks: there a task checkbox toggles its line in the source (Quick Look and export only show).
+  if (options.tasks) for (const box of root.querySelectorAll("li[data-sourcepos] > input[type=checkbox]")) {
+    box.disabled = false;
+    box.setAttribute("aria-label", box.parentElement.textContent.trim());
+  }
 
   for (const img of root.querySelectorAll("img")) {
     const src = img.getAttribute("src") ?? "";
@@ -261,10 +266,10 @@ let renders = 0;
 // html: HTML from FolioCore. base: URL that relative image paths resolve against (folio://doc/<folder>/).
 // lang: language of the document (e.g. from the front matter); when empty, the system language.
 // Resolves when the text is painted; diagrams follow when they become visible.
-async function folioRender(html, { base, strings, fontSize, lang } = {}) {
+async function folioRender(html, { base, strings, fontSize, lang, tasks } = {}) {
   const id = ++renders;
   document.documentElement.lang = lang || navigator.language;
-  options = { base: base ?? document.baseURI, strings: { ...DEFAULT_STRINGS, ...strings } };
+  options = { base: base ?? document.baseURI, strings: { ...DEFAULT_STRINGS, ...strings }, tasks };
   if (fontSize) folioSetFontSize(fontSize);
   const template = document.createElement("template"); // inert: loads no images, runs nothing
   template.innerHTML = html;
@@ -295,7 +300,12 @@ const openable = (href) => {
 };
 
 doc.addEventListener("click", (e) => {
-  if (e.target instanceof HTMLInputElement && e.target.type === "checkbox") { e.preventDefault(); return; }
+  if (e.target instanceof HTMLInputElement && e.target.type === "checkbox") {
+    e.preventDefault(); // the state comes back from the source with the next render
+    const li = e.target.parentElement;
+    if (options.tasks && !e.target.disabled && li?.matches("li[data-sourcepos]")) post({ toggleTask: li.dataset.sourcepos });
+    return;
+  }
   // Every link, also SVG <a xlink:href> and any element with href: none may navigate the view itself.
   const a = e.target.closest?.("a, area, [href]");
   if (!a) return;
@@ -432,6 +442,7 @@ function folioExportBody() {
     const template = document.createElement("template");
     template.innerHTML = html;
     sanitize(template.content, true); // true: keep Mermaid's cleaned <style>, check image URLs too
+    for (const box of template.content.querySelectorAll("input[type=checkbox]")) box.disabled = true; // export only shows
     const next = template.innerHTML;
     if (next === html) return html;
     html = next;

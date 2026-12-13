@@ -34,6 +34,8 @@ final class ViewerController: NSViewController, WKNavigationDelegate {
     private var content: (doc: RenderedDocument, fileURL: URL)?
     private var signpost: OSSignpostIntervalState?
     private var fontSizeObservation: NSKeyValueObservation?
+    /// A task checkbox was clicked; gets the item's data-sourcepos (unchecked, from the page).
+    var onToggleTask: ((String) -> Void)?
 
     init() {
         let config = WKWebViewConfiguration()
@@ -67,7 +69,7 @@ final class ViewerController: NSViewController, WKNavigationDelegate {
     private func render() {
         guard isReady, let (doc, fileURL) = content else { return }
         let (html, shared) = Viewer.renderArguments(doc, fileURL: fileURL)
-        let options = shared.merging(["fontSize": ViewerSettings.fontSize()]) { $1 }
+        let options = shared.merging(["fontSize": ViewerSettings.fontSize(), "tasks": true]) { $1 }
         let line = pendingLine ?? 0
         pendingLine = nil
         rendering = Task { [web] in
@@ -154,6 +156,7 @@ final class ViewerController: NSViewController, WKNavigationDelegate {
             ViewerPool.prewarm() // after the first frame, so warming stays out of the measured window
         }
         if message["ignored"] != nil { NSSound.beep() }
+        if let pos = message["toggleTask"] as? String { onToggleTask?(pos) }
         if let href = message["open"] as? String, let fileURL = content?.fileURL { open(href, from: fileURL) }
     }
 

@@ -80,6 +80,7 @@
 "Source" = "Quelltext";
 "Undo" = "Widerrufen";
 "Redo" = "Wiederholen";
+"Toggle Task" = "Aufgabe abhaken";
 "Cut" = "Ausschneiden";
 "Paste" = "Einsetzen";
 "Find" = "Suchen";

@@ -154,3 +154,21 @@ func scrollToSourceLineRoundTrips() async throws {
     let json = try #require(try await run(web, scrollLines))
     #expect(json == "[3,3,10,10,10,1,1]")
 }
+
+/// PRD v1: with tasks a task checkbox is enabled, named and keeps its state (the source decides); without it and in the export it only shows.
+private let tasks = """
+    const html = '<ul><li data-sourcepos="3:1-3:9"><input type="checkbox" disabled="" /> a</li></ul>';
+    await folioRender(html, { tasks: true });
+    const box = doc.querySelector("input");
+    const clicked = box.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    const enabled = [!box.disabled, box.getAttribute("aria-label"), clicked, box.checked, folioExportBody().includes("disabled")];
+    await folioRender(html);
+    return JSON.stringify([...enabled, doc.querySelector("input").disabled]);
+    """
+
+@MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["SANDBOX_RUNTIME"] == nil), .timeLimit(.minutes(1)))
+func taskCheckboxesToggleOnlyInTheApp() async throws {
+    let web = try await loadTemplate()
+    let json = try #require(try await run(web, tasks))
+    #expect(json == #"[true,"a",false,false,true,true]"#)
+}
