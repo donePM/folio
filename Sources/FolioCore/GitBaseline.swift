@@ -51,14 +51,16 @@ public enum GitBaseline {
         p.standardOutput = pipe
         p.standardError = FileHandle.nullDevice
         p.standardInput = FileHandle.nullDevice
+        let deadline = Date(timeIntervalSinceNow: timeout)
         do { try p.run() } catch { return nil }
         let timer = DispatchWorkItem { if p.isRunning { p.terminate() } }
         DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: timer)
         let out = pipe.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
         timer.cancel()
-        // A signal (our timeout or any other) means the output is incomplete.
-        return p.terminationReason == .uncaughtSignal ? nil : (p.terminationStatus, out)
+        // A signal (our timeout or any other) means the output is incomplete. The deadline check also counts a run that
+        // outlived the timeout because a busy machine fired the timer late (CI under parallel tests).
+        return p.terminationReason == .uncaughtSignal || Date() >= deadline ? nil : (p.terminationStatus, out)
     }
 
     public static func load(for file: URL) async -> (baseline: Baseline, watch: [URL]) {
