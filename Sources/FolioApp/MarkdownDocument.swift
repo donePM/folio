@@ -62,8 +62,11 @@ import FolioCore
             try super.writeSafely(to: url, ofType: typeName, for: saveOperation)
         } catch {
             // Temp file + rename fails on some FUSE/SMB/NFS mounts; write in place instead.
-            guard saveOperation == .saveOperation, FileManager.default.fileExists(atPath: url.path) else { throw error }
-            try data(ofType: typeName).write(to: url)
+            // Not on a full disk, read-only volume or missing permission: the in-place write would truncate the intact file.
+            guard saveOperation == .saveOperation, !SaveErrors.forbidsInPlaceWrite(error),
+                  FileManager.default.fileExists(atPath: url.path) else { throw error }
+            // Saving runs on main: canAsynchronouslyWrite is not overridden.
+            try MainActor.assumeIsolated { try data(ofType: typeName) }.write(to: url)
             fileModificationDate = try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
         }
     }

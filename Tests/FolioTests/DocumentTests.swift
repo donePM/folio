@@ -27,6 +27,14 @@ import Testing
         #expect(!TextDecoding.usesCRLF(""))
     }
 
+    @Test func inPlaceFallbackOnlyForRenameFailures() {
+        let full = NSError(domain: NSCocoaErrorDomain, code: CocoaError.fileWriteUnknown.rawValue,
+                           userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC))])
+        #expect(SaveErrors.forbidsInPlaceWrite(full))
+        #expect(SaveErrors.forbidsInPlaceWrite(CocoaError(.fileWriteVolumeReadOnly)))
+        #expect(!SaveErrors.forbidsInPlaceWrite(NSError(domain: NSPOSIXErrorDomain, code: Int(EXDEV))))
+    }
+
     @Test func invalidBytes() {
         let doc = Document.render(data: Data([0x23, 0x20, 0xFF, 0xFE]))
         #expect(doc.isInvalidEncoding && doc.html.isEmpty && doc.frontmatter == nil)
