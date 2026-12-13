@@ -1,9 +1,10 @@
 import Foundation
 
-/// Editor settings in UserDefaults: start mode (FR-1.8B), line numbers (FR-1.10), font size (FR-1.12).
+/// Editor settings in UserDefaults: start mode (FR-1.8B), line numbers (FR-1.10), font size (FR-1.12), Git markers (FR-1.27).
 public enum EditorSettings {
     public static let startModeKey = "startMode"
     public static let lineNumbersKey = "editorLineNumbers"
+    public static let gitMarkersKey = "editorGitMarkers"
     public static let fontSizeKey = "editorFontSize"
     public static let defaultFontSize = 13.0
 
@@ -18,6 +19,10 @@ public enum EditorSettings {
 
     public static func showsLineNumbers(_ defaults: UserDefaults = .standard) -> Bool {
         defaults.object(forKey: lineNumbersKey) == nil ? true : defaults.bool(forKey: lineNumbersKey)
+    }
+
+    public static func showsGitMarkers(_ defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: gitMarkersKey) == nil ? true : defaults.bool(forKey: gitMarkersKey)
     }
 
     public static func startMode(_ defaults: UserDefaults = .standard) -> Mode {
