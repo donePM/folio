@@ -135,9 +135,9 @@ func staleMermaidRenderKeepsNewerDiagram() async throws {
     #expect(!text.contains("Alpha"))
 }
 
-/// A quadrantChart with umlauts (mixed-case keywords, a styled point, a commented-out point) renders, not an error.
+/// A quadrantChart with umlauts (mixed-case axis/quadrant keywords, a styled point, a commented-out point) renders, not an error.
 private let quadrantUmlauts = """
-    const source = ["QuadrantChart", "  X-Axis Aufwand niedrig --> Aufwand höher", "  y-axis Nutzen niedrig --> hoch",
+    const source = ["quadrantChart", "  X-Axis Aufwand niedrig --> Aufwand höher", "  y-axis Nutzen niedrig --> hoch",
       "  Quadrant-1 Später", "  quadrant-2 Prüfen", "  Größe: [0.3, 0.8]", "  Übung:::warm: [0.6, 0.2]",
       "  %% Gelöscht: [0.1, 0.2]", "  classDef warm color: #109060"].join("\\n");
     await folioRender(`<pre><code class="language-mermaid">${source}</code></pre>`);

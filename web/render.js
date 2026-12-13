@@ -72,7 +72,7 @@ const theme = () => (exporting || !dark.matches ? "default" : "dark");
 // The quadrantChart lexer reads only ASCII words (\w+), so "Später" fails; quoted text may hold any character.
 const quoteNonAscii = (text) => (/[^\x00-\x7f]/.test(text) && !text.includes('"') ? text.replace(/\S(.*\S)?/, '"$&"') : text);
 function quoteQuadrantText(source) {
-  if (!/^\s*quadrantChart\b/im.test(source)) return source;
+  if (!/^\s*quadrantChart\b/m.test(source)) return source;
   return source
     .replace(/^([ \t]*(?:quadrant-[1-4]|[xy]-axis)[ \t]+)(.+)$/gim, (_, head, text) => head + text.split("-->").map(quoteNonAscii).join("-->"))
     .replace(/^([ \t]*)(?!%%)([^\s"][^":\n]*?)(?=(?::::\w+)?[ \t]*:[ \t]*\[)/gm, (_, indent, name) => indent + quoteNonAscii(name));
