@@ -134,17 +134,23 @@ func staleMermaidRenderKeepsNewerDiagram() async throws {
     #expect(!text.contains("Alpha"))
 }
 
-/// Three tall blocks at lines 1, 3 and 5: a scroll to a line shows the block it belongs to, and reads back as its start.
+/// Tall blocks: a paragraph (line 1), a mermaid diagram (3-5) and a loose list (7, 10). A scroll to a line shows the
+/// block it belongs to and reads back as its start, also with the top edge in the gap between two list items.
 private let scrollLines = """
-    const p = (line) => `<p data-sourcepos="${line}:1-${line}:1" style="height:2000px">${line}</p>`;
-    await folioRender(p(1) + p(3) + p(5));
+    const p = (line) => `<p data-sourcepos="${line}:1-${line}:1" style="height:2000px;margin:20px 0">${line}</p>`;
+    const li = (line) => `<li data-sourcepos="${line}:1-${line + 1}:1">${p(line)}</li>`;
+    await folioRender(p(1) + '<pre data-sourcepos="3:1-5:3"><code class="language-mermaid">graph TD; A</code></pre>'
+      + `<ul data-sourcepos="7:1-11:1">${li(7)}${li(10)}</ul>`);
+    doc.querySelector(".mermaid").style.height = "2000px";
     const at = (line) => (folioScrollToLine(line), folioTopLine());
-    return JSON.stringify([at(4), at(5), at(1), at(0)]);
+    const gap = () => (scrollTo(0, scrollY + doc.querySelectorAll("li")[1].getBoundingClientRect().top - 5), folioTopLine());
+    const focused = () => (folioScrollToLine(10), sourceStart(document.activeElement));
+    return JSON.stringify([at(4), at(5), at(10), gap(), focused(), at(1), at(0)]);
     """
 
 @MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["SANDBOX_RUNTIME"] == nil), .timeLimit(.minutes(1)))
 func scrollToSourceLineRoundTrips() async throws {
     let web = try await loadTemplate()
     let json = try #require(try await run(web, scrollLines))
-    #expect(json == "[3,5,1,1]")
+    #expect(json == "[3,3,10,10,10,1,1]")
 }

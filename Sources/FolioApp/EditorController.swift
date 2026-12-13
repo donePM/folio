@@ -77,12 +77,15 @@ final class EditorController: NSViewController, NSTextViewDelegate {
         return SourceLines(textView.string).line(at: layout.characterIndexForGlyph(at: glyph))
     }
 
-    /// Puts the 1-based line at the top, below the text inset.
+    /// Puts the 1-based line at the top, below the text inset; a caret out of view moves there (WCAG 2.4.3).
     func scroll(toLine line: Int) {
-        guard let layout = textView.layoutManager, layout.numberOfGlyphs > 0 else { return }
+        guard let layout = textView.layoutManager, let container = textView.textContainer, layout.numberOfGlyphs > 0 else { return }
         let offset = SourceLines(textView.string).offset(ofLine: line)
         let glyph = min(layout.glyphIndexForCharacter(at: offset), layout.numberOfGlyphs - 1)
         textView.scroll(NSPoint(x: 0, y: layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY))
+        let shown = layout.characterRange(forGlyphRange: layout.glyphRange(forBoundingRect: textView.visibleRect, in: container),
+                                          actualGlyphRange: nil)
+        if !NSLocationInRange(textView.selectedRange().location, shown) { textView.setSelectedRange(NSRange(location: offset, length: 0)) }
     }
 
     func undoManager(for view: NSTextView) -> UndoManager? { undo }

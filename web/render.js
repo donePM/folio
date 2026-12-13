@@ -125,10 +125,16 @@ function observePending() {
 
 // Swaps every diagram for the one of the current theme (from the cache when it is there).
 function refreshMermaid() {
-  for (const block of doc.querySelectorAll(".mermaid[data-source]")) block.replaceWith(mermaidBlock(block.dataset.source));
+  for (const block of doc.querySelectorAll(".mermaid[data-source]")) block.replaceWith(keepPos(block, mermaidBlock(block.dataset.source)));
   observePending();
 }
 dark.addEventListener("change", refreshMermaid);
+
+// A replacement keeps the source line of the <pre>, so the scroll position across the switch finds it (FR-1.9).
+function keepPos(from, to) {
+  if (from.dataset.sourcepos) to.dataset.sourcepos = from.dataset.sourcepos;
+  return to;
+}
 
 // --- Preparation of the parsed HTML ---
 // Raw HTML may contain elements that navigate, load or run something; they never reach #doc.
@@ -224,8 +230,8 @@ async function prepare(root) {
   for (const code of root.querySelectorAll("pre > code[class*='language-']")) {
     const lang = [...code.classList].find((c) => c.startsWith("language-"))?.slice(9).toLowerCase();
     const pre = code.parentElement;
-    if (lang === "math" || lang === "latex") pre.replaceWith(mathBlock(code.textContent));
-    else if (lang === "mermaid") pre.replaceWith(mermaidBlock(code.textContent));
+    if (lang === "math" || lang === "latex") pre.replaceWith(keepPos(pre, mathBlock(code.textContent)));
+    else if (lang === "mermaid") pre.replaceWith(keepPos(pre, mermaidBlock(code.textContent)));
     else codes.push([code, lang]);
   }
   if (!codes.length) return;
@@ -367,14 +373,15 @@ const sourceStart = (el) => parseInt(el.dataset.sourcepos, 10);
 // Start line of the first element that reaches into the view; of nested ones the deepest (it follows its parent).
 function folioTopLine() {
   if (scrollY <= 0) return 1; // the top of the page includes the frontmatter lines before the first element
-  let line = null;
+  let top = null;
   for (const el of doc.querySelectorAll("[data-sourcepos]")) {
     const r = el.getBoundingClientRect();
     if (r.bottom <= 0) continue;
-    if (line !== null && r.top > 0) break;
-    line = sourceStart(el);
+    if (top && r.top > 0 && !top.contains(el)) break;
+    top = el;
+    if (r.top > 0) break; // starts below the edge (the edge is in a gap): nothing after it is higher up
   }
-  return line ?? 1;
+  return top ? sourceStart(top) : 1;
 }
 
 // Shows the element with the highest start line ≤ line at the top; a line before all of them (frontmatter) scrolls to the top.
@@ -383,7 +390,15 @@ function folioScrollToLine(line) {
   for (const el of doc.querySelectorAll("[data-sourcepos]")) {
     if (sourceStart(el) <= line && (!target || sourceStart(el) >= sourceStart(target))) target = el;
   }
-  if (target) target.scrollIntoView({ block: "start" }); else scrollTo(0, 0);
+  // Focus follows, so Tab and VoiceOver continue there (WCAG 2.4.3), as for anchor links.
+  if (target) {
+    if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "start" });
+  } else {
+    document.activeElement?.blur();
+    scrollTo(0, 0);
+  }
   return null;
 }
 

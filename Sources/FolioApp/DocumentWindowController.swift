@@ -17,6 +17,7 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
     private let viewer = ViewerPool.take()
     private let editor = EditorController()
     private(set) var mode = EditorSettings.startMode() // FR-1.8B
+    private var toggling: Task<Void, Never>?
     private let modeControl = NSSegmentedControl(labels: [String(localized: "Viewer"), String(localized: "Editor")],
                                                  trackingMode: .selectOne, target: nil, action: nil)
     private let model = SidebarModel()
@@ -143,12 +144,21 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
         mode = next
         // NFR-1: from the key press until the other view stands at the same source line.
         let state = signposter.beginInterval("toggle", id: signposter.makeSignpostID())
+        // After the previous switch, so a fast double toggle reads the line that one has set.
+        let previous = toggling
         if mode == .viewer {
-            let line = editor.topLine
             renderEdits()
-            Task { await viewer.scroll(toLine: line); signposter.endInterval("toggle", state) }
+            toggling = Task { [editor, viewer] in
+                await previous?.value
+                await viewer.scroll(toLine: editor.topLine)
+                signposter.endInterval("toggle", state)
+            }
         } else {
-            Task { editor.scroll(toLine: await viewer.topLine()); signposter.endInterval("toggle", state) }
+            toggling = Task { [editor, viewer] in
+                await previous?.value
+                editor.scroll(toLine: await viewer.topLine())
+                signposter.endInterval("toggle", state)
+            }
         }
         applyMode()
         window?.makeFirstResponder(mode == .editor ? editor.textView : viewer.view)
