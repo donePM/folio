@@ -102,8 +102,9 @@ func renderTemplateDropsActiveContent() async throws {
     }
 }
 
-@MainActor private func loadTemplate() async throws -> WKWebView {
+@MainActor private func loadTemplate(_ handler: (any WKScriptMessageHandler)? = nil) async throws -> WKWebView {
     let config = WKWebViewConfiguration()
+    if let handler { config.userContentController.add(handler, name: "folio") }
     config.setURLSchemeHandler(WebDir(), forURLScheme: "folio")
     let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 800, height: 600), configuration: config)
     web.load(URLRequest(url: URL(string: "folio://app/index.html")!))
@@ -155,20 +156,34 @@ func scrollToSourceLineRoundTrips() async throws {
     #expect(json == "[3,3,10,10,10,1,1]")
 }
 
-/// PRD v1: with tasks a task checkbox is enabled, named and keeps its state (the source decides); without it and in the export it only shows.
+/// Collects what the page posts to the app (window.webkit.messageHandlers.folio).
+@MainActor private final class Posted: NSObject, WKScriptMessageHandler {
+    var tasks: [String] = []
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        if let pos = (message.body as? [String: Any])?["toggleTask"] as? String { tasks.append(pos) }
+    }
+}
+
+/// PRD v1: with tasks a task checkbox is enabled, named by its own text, posts its sourcepos and keeps its state
+/// (the source decides); without it and in the export it only shows.
 private let tasks = """
-    const html = '<ul><li data-sourcepos="3:1-3:9"><input type="checkbox" disabled="" /> a</li></ul>';
+    const html = '<ul><li data-sourcepos="3:1-5:9"><input type="checkbox" disabled="" /> a\\n  <b>x</b>'
+      + '<ul><li data-sourcepos="4:3-4:9"><input type="checkbox" disabled="" /> b</li></ul></li></ul>';
+    const click = (box) => box.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
     await folioRender(html, { tasks: true });
-    const box = doc.querySelector("input");
-    const clicked = box.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
-    const enabled = [!box.disabled, box.getAttribute("aria-label"), clicked, box.checked, folioExportBody().includes("disabled")];
+    const [outer, inner] = doc.querySelectorAll("input");
+    const enabled = [!outer.disabled, outer.getAttribute("aria-label"), inner.getAttribute("aria-label"),
+      click(outer), click(inner), outer.checked, folioExportBody().includes("disabled")];
     await folioRender(html);
-    return JSON.stringify([...enabled, doc.querySelector("input").disabled]);
+    return JSON.stringify([...enabled, doc.querySelector("input").disabled, click(doc.querySelector("input"))]);
     """
 
 @MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["SANDBOX_RUNTIME"] == nil), .timeLimit(.minutes(1)))
 func taskCheckboxesToggleOnlyInTheApp() async throws {
-    let web = try await loadTemplate()
+    let posted = Posted()
+    let web = try await loadTemplate(posted)
     let json = try #require(try await run(web, tasks))
-    #expect(json == #"[true,"a",false,false,true,true]"#)
+    #expect(json == #"[true,"a x","b",false,false,false,true,true,false]"#)
+    _ = try await run(web, "return ''") // a round trip, so every posted message has arrived
+    #expect(posted.tasks == ["3:1-5:9", "4:3-4:9"]) // none without tasks
 }

@@ -217,7 +217,9 @@ async function prepare(root) {
   // Only the app sets tasks: there a task checkbox toggles its line in the source (Quick Look and export only show).
   if (options.tasks) for (const box of root.querySelectorAll("li[data-sourcepos] > input[type=checkbox]")) {
     box.disabled = false;
-    box.setAttribute("aria-label", box.parentElement.textContent.trim());
+    const own = box.parentElement.cloneNode(true); // the item's own text: not its subtasks or code blocks
+    for (const e of own.querySelectorAll("ul, ol, pre")) e.remove();
+    box.setAttribute("aria-label", own.textContent.replace(/\s+/g, " ").trim());
   }
 
   for (const img of root.querySelectorAll("img")) {

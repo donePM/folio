@@ -80,7 +80,8 @@
 "Source" = "Quelltext";
 "Undo" = "Widerrufen";
 "Redo" = "Wiederholen";
-"Toggle Task" = "Aufgabe abhaken";
+"Check Task" = "Aufgabe abhaken";
+"Uncheck Task" = "Häkchen entfernen";
 "Cut" = "Ausschneiden";
 "Paste" = "Einsetzen";
 "Find" = "Suchen";

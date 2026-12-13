@@ -181,11 +181,12 @@ final class EditorController: NSViewController, NSTextViewDelegate {
 
     /// Toggles the task checkbox of the list item at `sourcepos` like a typed edit: undo step, onChange, git marks.
     func toggleTask(sourcepos: String) -> Bool {
-        guard textView.isEditable, let (range, replacement) = TaskList.toggle(in: textView.string, sourcepos: sourcepos),
-              textView.shouldChangeText(in: range, replacementString: replacement) else { return false }
+        guard textView.isEditable, let (range, replacement) = TaskList.toggle(in: textView.string, sourcepos: sourcepos) else { return false }
+        textView.breakUndoCoalescing() // its own undo step, not merged with the typing before
+        guard textView.shouldChangeText(in: range, replacementString: replacement) else { return false }
         textView.replaceCharacters(in: range, with: replacement)
         textView.didChangeText()
-        undo.setActionName(String(localized: "Toggle Task"))
+        undo.setActionName(replacement == "x" ? String(localized: "Check Task") : String(localized: "Uncheck Task"))
         return true
     }
 
