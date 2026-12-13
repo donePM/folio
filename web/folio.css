@@ -1,6 +1,7 @@
 :root {
   color-scheme: light dark;
   --accent: #B45309;
+  --accent-text: #92400E; /* 4.5:1 on accent tints */
   --fg: #1f2328;
   --muted: #6e7781;
   --bg: #ffffff;
@@ -11,6 +12,7 @@
 @media screen and (prefers-color-scheme: dark) {
   :root {
     --accent: #F59E0B;
+    --accent-text: #F59E0B;
     --fg: #e6e6e6;
     --muted: #8b8b8b;
     --bg: #1c1c1e;
@@ -108,7 +110,7 @@ li:has(> input[type="checkbox"]:checked) { color: var(--muted); text-decoration:
 }
 .folio-pill-key {
   padding: .1em .6em;
-  color: var(--accent);
+  color: var(--accent-text);
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   font-weight: 600;
   white-space: nowrap;
@@ -120,6 +122,7 @@ li:has(> input[type="checkbox"]:checked) { color: var(--muted); text-decoration:
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.folio-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .folio-pill-more { align-self: center; padding: .1em .4em; color: var(--muted); }
 
 ::highlight(folio-find) { background: rgba(245, 158, 11, .35); }

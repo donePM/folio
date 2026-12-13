@@ -55,13 +55,17 @@ public enum Frontmatter: Equatable, Sendable {
     /// Quick Look header: the first `limit` entries as key/value pills, then "+N" for the rest. Escaped HTML.
     public func pillsHTML(limit: Int = 3) -> String {
         guard case let .entries(entries) = self, !entries.isEmpty else { return "" }
+        // The hidden ": " keeps key and value apart for VoiceOver and copied text.
         let pills = entries.prefix(limit).map { e in
-            let value = Self.summary(e.value)
-            return "<span class=\"folio-pill\" title=\"\(HTMLExport.escape(e.key)): \(HTMLExport.escape(value))\">"
-                + "<span class=\"folio-pill-key\">\(HTMLExport.escape(e.key))</span>"
-                + "<span class=\"folio-pill-value\">\(HTMLExport.escape(value))</span></span>"
+            let value = HTMLExport.escape(Self.summary(e.value))
+            return "<span class=\"folio-pill\"><span class=\"folio-pill-key\">\(HTMLExport.escape(e.key))<span class=\"folio-sr\">: </span></span>"
+                + "<span class=\"folio-pill-value\" title=\"\(value)\">\(value)</span></span>"
         }
-        let more = entries.count > limit ? "<span class=\"folio-pill-more\">+\(entries.count - limit)</span>" : ""
+        let rest = entries.count - limit
+        let more = rest > 0
+            ? "<span class=\"folio-pill-more\"><span aria-hidden=\"true\">+\(rest)</span><span class=\"folio-sr\">"
+                + HTMLExport.escape(String(localized: "\(rest) more entries")) + "</span></span>"
+            : ""
         return "<div class=\"folio-frontmatter\">\(pills.joined())\(more)</div>"
     }
 

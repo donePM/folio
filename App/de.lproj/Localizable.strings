@@ -35,6 +35,7 @@
 "Frontmatter" = "Frontmatter";
 "1 entry" = "1 Eintrag";
 "%lld entries" = "%lld Einträge";
+"%lld more entries" = "%lld weitere Einträge";
 "empty" = "leer";
 "Error in frontmatter" = "Fehler im FrontMatter";
 "Line %lld" = "Zeile %lld";

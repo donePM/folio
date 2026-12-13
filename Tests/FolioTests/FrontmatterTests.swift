@@ -49,11 +49,11 @@ import Testing
     @Test func pills() {
         let fm = parse("---\ntitle: A <b>\ntags: [x, y]\nempty:\nmeta: {a: 1}\nmore: 2\n---\n")!
         let html = fm.pillsHTML()
-        #expect(html.contains("<span class=\"folio-pill-key\">title</span><span class=\"folio-pill-value\">A &lt;b&gt;</span>"))
-        #expect(html.contains("<span class=\"folio-pill-value\">x, y</span>"))
-        #expect(html.contains("<span class=\"folio-pill-value\">–</span>"))
+        #expect(html.contains("<span class=\"folio-pill-key\">title<span class=\"folio-sr\">: </span></span><span class=\"folio-pill-value\" title=\"A &lt;b&gt;\">A &lt;b&gt;</span>"))
+        #expect(html.contains(">x, y</span>"))
+        #expect(html.contains(">–</span>"))
         #expect(!html.contains("meta"))
-        #expect(html.contains("<span class=\"folio-pill-more\">+2</span>"))
+        #expect(html.contains("<span aria-hidden=\"true\">+2</span><span class=\"folio-sr\">2 more entries</span>"))
         #expect(parse("---\na: 1\n---\n")!.pillsHTML().contains("folio-pill-more") == false)
         #expect(Frontmatter.error(line: 1).pillsHTML() == "")
         #expect(Frontmatter.entries([]).pillsHTML() == "")
