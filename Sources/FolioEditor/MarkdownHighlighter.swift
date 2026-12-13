@@ -92,9 +92,11 @@ public enum MarkdownHighlighter {
         return LanguageConfiguration(base.language, name: name, queries: queries)
     }
 
-    /// The bundles sit in Contents/Resources of the app, or of FolioTests.xctest under `swift test`.
+    /// The bundles sit in Contents/Resources of the app; under `swift test` inside FolioTests.xctest (Swift Build)
+    /// or next to it (the native build system, as with the Xcode toolchain in CI).
     private static func queriesURL(_ bundle: String) -> URL? {
-        [Bundle(for: Token.self).resourceURL, Bundle.main.resourceURL].lazy
+        let own = Bundle(for: Token.self)
+        return [own.resourceURL, own.bundleURL.deletingLastPathComponent(), Bundle.main.resourceURL].lazy
             .compactMap { $0.flatMap { Bundle(url: $0.appending(path: "\(bundle).bundle")) } }
             .compactMap { $0.url(forResource: "queries", withExtension: nil) }
             .first
