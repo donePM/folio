@@ -12,6 +12,14 @@ final class EditorController: NSViewController, NSTextViewDelegate {
     let undo = UndoManager()
     private var observations: [NSKeyValueObservation] = []
     private var highlighter: TextViewHighlighter?
+    // Git marks (FR-1.27): HEAD text of the file, the git files that change on commit/checkout, and their last mtimes.
+    private var fileURL: URL?
+    private var baseline: GitBaseline.Baseline = .off
+    private var watch: [URL] = []
+    private var stamps: [Date?] = []
+    private var loadTask: Task<Void, Never>?
+    private var diffTask: Task<Void, Never>?
+    private var ruler: LineNumberRuler? { (view as? NSScrollView)?.verticalRulerView as? LineNumberRuler }
 
     override func loadView() {
         let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 800, height: 750))
@@ -51,7 +59,18 @@ final class EditorController: NSViewController, NSTextViewDelegate {
             UserDefaults.standard.observe(\.editorLineNumbers) { [weak self] _, _ in
                 Task { @MainActor in self?.applySettings() }
             },
+            UserDefaults.standard.observe(\.editorGitMarkers) { [weak self] _, _ in
+                Task { @MainActor in self?.loadBaseline() }
+            },
         ]
+        // shortcut: polling instead of FSEvents, switch over if many open windows show load.
+        Task { [weak self] in
+            while true {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self else { return }
+                await self.checkRepository()
+            }
+        }
     }
 
     private func applySettings() {
@@ -62,14 +81,74 @@ final class EditorController: NSViewController, NSTextViewDelegate {
 
     /// Shows the source; nil (invalid UTF-8) shows the viewer's explanation, read only (WCAG 3.3.1).
     /// Keeps undo and cursor when the text did not change (a reload of the same content).
-    func show(_ text: String?) {
+    func show(_ text: String?, fileURL: URL?) {
         textView.isEditable = text != nil
+        if fileURL != self.fileURL { self.fileURL = fileURL; loadBaseline() }
         let shown = text ?? String(localized: "This file is not valid UTF-8. Folio shows it once it is saved as UTF-8.")
+        defer { updateMarks() }
         guard textView.string != shown else { return }
         textView.string = shown
         textView.textColor = text == nil ? .secondaryLabelColor : .textColor
         undo.removeAllActions() // the old steps refer to the replaced text
-        ((view as? NSScrollView)?.verticalRulerView as? LineNumberRuler)?.invalidateLines() // no didChange for code edits
+        ruler?.invalidateLines() // no didChange for code edits
+    }
+
+    // MARK: Git marks (FR-1.27); git and the diff run in the background, opening and typing never wait.
+
+    /// Fetches the HEAD text of the file once; off when the setting is off or there is no file.
+    private func loadBaseline() {
+        loadTask?.cancel()
+        guard let url = fileURL, EditorSettings.showsGitMarkers() else {
+            baseline = .off
+            watch = []
+            updateMarks()
+            return
+        }
+        loadTask = Task { [weak self] in
+            let (baseline, watch) = await GitBaseline.load(for: url)
+            let stamps = await Self.stamps(of: watch)
+            guard let self, !Task.isCancelled, self.fileURL == url else { return }
+            (self.baseline, self.watch, self.stamps) = (baseline, watch, stamps)
+            self.updateMarks()
+        }
+    }
+
+    /// Diffs the current text, unsaved edits included, 150 ms after the last edit; a newer call drops an older result.
+    private func updateMarks() {
+        diffTask?.cancel()
+        let base: String?
+        switch baseline {
+        case .text(let text) where textView.isEditable: base = text
+        case .untracked where textView.isEditable: base = nil
+        default:
+            ruler?.marks = [:]
+            return
+        }
+        let text = textView.string
+        diffTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
+            let marks = await Task.detached(priority: .userInitiated) { GitDiff.marks(base: base, current: text) }.value
+            guard !Task.isCancelled else { return }
+            self?.ruler?.marks = marks
+        }
+    }
+
+    /// A commit, checkout or branch switch changes `.git/HEAD` or `.git/index`: then the baseline is fetched again.
+    private func checkRepository() async {
+        guard !watch.isEmpty else { return }
+        let watch = watch
+        let now = await Self.stamps(of: watch)
+        guard watch == self.watch, now != stamps else { return }
+        stamps = now
+        loadBaseline()
+    }
+
+    // Read off the main thread: the repository may sit on a slow network drive.
+    private nonisolated static func stamps(of files: [URL]) async -> [Date?] {
+        await Task.detached {
+            files.map { try? FileManager.default.attributesOfItem(atPath: $0.path)[.modificationDate] as? Date }
+        }.value
     }
 
     // MARK: Scroll position across the switch (FR-1.9)
@@ -95,5 +174,8 @@ final class EditorController: NSViewController, NSTextViewDelegate {
 
     func undoManager(for view: NSTextView) -> UndoManager? { undo }
 
-    func textDidChange(_ notification: Notification) { onChange?(textView.string) }
+    func textDidChange(_ notification: Notification) {
+        onChange?(textView.string)
+        updateMarks()
+    }
 }

@@ -107,7 +107,7 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate, NSM
         showAvailability()
         viewer.show(doc.rendered, fileURL: url)
         showMatches(nil) // the render removes the highlights
-        editor.show(doc.source)
+        editor.show(doc.source, fileURL: url)
         model.frontmatter = doc.rendered.frontmatter
         applySidebar(animated: false)
     }

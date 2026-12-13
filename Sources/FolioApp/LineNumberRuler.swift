@@ -1,10 +1,18 @@
 import AppKit
 import FolioCore
 
-/// Line numbers beside the editor (FR-1.10); draws only the visible lines.
+/// Line numbers beside the editor (FR-1.10) with Git change marks (FR-1.27); draws only the visible lines.
 final class LineNumberRuler: NSRulerView {
     private var lines = SourceLines("")
     private var linesStale = true
+    /// Git marks by 1-based line; `.deleted` sits above its line, one past the last line means below it.
+    var marks: [Int: GitMark] = [:] { didSet { needsDisplay = true } }
+
+    // Fixed colors that also differ in brightness: light green against dark blue, in both appearances.
+    private static let added = NSColor(name: nil) { $0.isDark ? NSColor(srgbRed: 0.19, green: 0.82, blue: 0.35, alpha: 1)
+                                                               : NSColor(srgbRed: 0.20, green: 0.78, blue: 0.35, alpha: 1) }
+    private static let modified = NSColor(name: nil) { $0.isDark ? NSColor(srgbRed: 0.16, green: 0.42, blue: 1, alpha: 1)
+                                                                  : NSColor(srgbRed: 0.04, green: 0.38, blue: 1, alpha: 1) }
 
     init(textView: NSTextView) {
         super.init(scrollView: nil, orientation: .verticalRuler)
@@ -63,7 +71,30 @@ final class LineNumberRuler: NSRulerView {
             let size = label.size(withAttributes: attributes)
             label.draw(at: NSPoint(x: ruleThickness - size.width - 8, y: origin + fragment.minY + (fragment.height - size.height) / 2),
                        withAttributes: attributes)
+            let top = origin + fragment.minY
+            switch marks[line] {
+            case .added?: Self.added.setFill(); NSRect(x: ruleThickness - 3, y: top, width: 3, height: fragment.height).fill()
+            case .modified?: Self.modified.setFill(); NSRect(x: ruleThickness - 3, y: top, width: 3, height: fragment.height).fill()
+            case .deleted?: drawDeleted(at: top)
+            case nil: break
+            }
+            if line == lines.starts.count, marks[line + 1] == .deleted { drawDeleted(at: top + fragment.height) }
             line += 1
         }
     }
+
+    /// Red triangle on the line boundary, pointing into the text.
+    private func drawDeleted(at y: CGFloat) {
+        let path = NSBezierPath()
+        path.move(to: NSPoint(x: ruleThickness - 5, y: y - 4))
+        path.line(to: NSPoint(x: ruleThickness, y: y))
+        path.line(to: NSPoint(x: ruleThickness - 5, y: y + 4))
+        path.close()
+        NSColor.systemRed.setFill()
+        path.fill()
+    }
+}
+
+private extension NSAppearance {
+    var isDark: Bool { bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
 }

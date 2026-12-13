@@ -8,10 +8,11 @@ extension UserDefaults {
     @objc dynamic var theme: String? { string(forKey: ViewerSettings.themeKey) }
     @objc dynamic var editorFontSize: Double { double(forKey: EditorSettings.fontSizeKey) }
     @objc dynamic var editorLineNumbers: Bool { EditorSettings.showsLineNumbers(self) }
+    @objc dynamic var editorGitMarkers: Bool { EditorSettings.showsGitMarkers(self) }
 }
 
-/// Settings (Cmd+,): sidebar with Viewer (font size, FR-1.12), Editor (font size, line numbers, start mode;
-/// FR-1.8B, FR-1.10, FR-1.12) and Appearance (theme, FR-1.22).
+/// Settings (Cmd+,): sidebar with Viewer (font size, FR-1.12), Editor (font size, line numbers, Git changes, start mode;
+/// FR-1.8B, FR-1.10, FR-1.12, FR-1.27) and Appearance (theme, FR-1.22).
 struct SettingsView: View {
     enum Pane: Hashable { case viewer, editor, appearance }
 
@@ -19,6 +20,7 @@ struct SettingsView: View {
     @AppStorage(ViewerSettings.fontSizeKey) private var fontSize = ViewerSettings.defaultFontSize
     @AppStorage(EditorSettings.fontSizeKey) private var editorFontSize = EditorSettings.defaultFontSize
     @AppStorage(EditorSettings.lineNumbersKey) private var lineNumbers = true
+    @AppStorage(EditorSettings.gitMarkersKey) private var gitMarkers = true
     @AppStorage(EditorSettings.startModeKey) private var startMode = EditorSettings.Mode.viewer
     @State private var pane: Pane? = .viewer
 
@@ -43,6 +45,7 @@ struct SettingsView: View {
                         Text("Font size: \(Int(editorFontSize)) pt")
                     }
                     Toggle("Show line numbers", isOn: $lineNumbers)
+                    Toggle("Show Git changes", isOn: $gitMarkers)
                     Picker("Open new windows in", selection: $startMode) {
                         Text("Viewer").tag(EditorSettings.Mode.viewer)
                         Text("Editor").tag(EditorSettings.Mode.editor)
